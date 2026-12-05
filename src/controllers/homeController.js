@@ -1,9 +1,14 @@
 import connection from "../config/connectDB.js";
 
 const homePage = async (req, res) => {
-  const [settings] = await connection.query("SELECT `app` FROM admin_ac");
-  let app = settings[0].app;
-  return res.render("home/index.ejs", { app });
+  try {
+    const [settings] = await connection.query("SELECT `app` FROM admin_ac");
+    let app = settings && settings[0] ? settings[0].app : "";
+    return res.render("home/index.ejs", { app });
+  } catch (err) {
+    console.error("Error in homePage:", err);
+    return res.status(500).render("home/index.ejs", { app: "" });
+  }
 };
 
 const activityPage = async (req, res) => {
@@ -11,40 +16,43 @@ const activityPage = async (req, res) => {
 };
 
 const supportPage = async (req, res) => {
-  let auth = req.cookies.auth;
+  try {
+    let auth = req.cookies.auth;
 
-  const [users] = await connection.query(
-    "SELECT `level`, `ctv` FROM users WHERE token = ?",
-    [auth],
-  );
-
-  let telegram = "";
-  if (users.length == 0) {
-    let [settings] = await connection.query(
-      "SELECT `telegram`, `cskh` FROM admin_ac",
+    const [users] = await connection.query(
+      "SELECT `level`, `ctv` FROM users WHERE token = ?",
+      [auth],
     );
-    telegram = settings[0].telegram;
-  } else {
-    if (users[0].level != 0) {
-      var [settings] = await connection.query("SELECT * FROM admin_ac");
-    } else {
-      var [check] = await connection.query(
-        "SELECT `telegram` FROM point_list WHERE phone = ?",
-        [users[0].ctv],
+
+    let telegram = "";
+    if (!users || users.length == 0) {
+      let [settings] = await connection.query(
+        "SELECT `telegram`, `cskh` FROM admin_ac",
       );
-      if (check.length == 0) {
-        var [settings] = await connection.query("SELECT * FROM admin_ac");
+      telegram = settings && settings[0] ? settings[0].telegram : "";
+    } else {
+      let settings;
+      if (users[0].level != 0) {
+        [settings] = await connection.query("SELECT * FROM admin_ac");
       } else {
-        var [settings] = await connection.query(
+        const [check] = await connection.query(
           "SELECT `telegram` FROM point_list WHERE phone = ?",
           [users[0].ctv],
         );
+        if (!check || check.length == 0) {
+          [settings] = await connection.query("SELECT * FROM admin_ac");
+        } else {
+          settings = check;
+        }
       }
+      telegram = settings && settings[0] ? settings[0].telegram : "";
     }
-    telegram = settings[0].telegram;
-  }
 
-  return res.render("member/support.ejs", { telegram });
+    return res.render("member/support.ejs", { telegram });
+  } catch (err) {
+    console.error("Error in supportPage:", err);
+    return res.status(500).render("member/support.ejs", { telegram: "" });
+  }
 };
 
 const attendancePage = async (req, res) => {
@@ -162,88 +170,87 @@ const tutorialPage = async (req, res) => {
 
 const bonusRecordPage = async (req, res) => {
   return res.render("promotion/bonusrecord.ejs");
-}; 
+};
 
-const fishingPage = async (req, res) => { 
-    return res.render("api/fishing.ejs");
-}
+const fishingPage = async (req, res) => {
+  return res.render("api/fishing.ejs");
+};
 
-const casinoPage = async (req, res) => { 
-    return res.render("api/casino.ejs");
-}
+const casinoPage = async (req, res) => {
+  return res.render("api/casino.ejs");
+};
 
-const slotsPage = async (req, res) => { 
-    return res.render("api/slots.ejs");
-}
+const slotsPage = async (req, res) => {
+  return res.render("api/slots.ejs");
+};
 
 const pokerPage = async (req, res) => {
-    return res.render("api/poker.ejs");
-}
+  return res.render("api/poker.ejs");
+};
 
 const tablePage = async (req, res) => {
-    return res.render("api/table.ejs");
-}
+  return res.render("api/table.ejs");
+};
 
 const jslotsPage = async (req, res) => {
-    return res.render("api/jslots.ejs");
-}
+  return res.render("api/jslots.ejs");
+};
 
-const alllotPage = async (req,res) => {
-    return res.render("api/alllot.ejs");
-}
+const alllotPage = async (req, res) => {
+  return res.render("api/alllot.ejs");
+};
 
-const allcasinoPage = async (req,res) => {
-    return res.render("api/allcasino.ejs");
-}
+const allcasinoPage = async (req, res) => {
+  return res.render("api/allcasino.ejs");
+};
 
-const alljdbPage = async (req,res) => {
-    return res.render("api/alljdb.ejs");
-}
+const alljdbPage = async (req, res) => {
+  return res.render("api/alljdb.ejs");
+};
 
-const allspribePage = async (req,res) => {
-    return res.render("api/allspribe.ejs")
-}
+const allspribePage = async (req, res) => {
+  return res.render("api/allspribe.ejs");
+};
 
-const allmancalaPage = async (req, res) => { 
-    return res.render("api/allmancala.ejs");
-}
+const allmancalaPage = async (req, res) => {
+  return res.render("api/allmancala.ejs");
+};
 
-const allgtfPage = async (req, res) => { 
-    return res.render("api/allgtf.ejs");
-}
+const allgtfPage = async (req, res) => {
+  return res.render("api/allgtf.ejs");
+};
 
-const allfcPage = async (req, res) => { 
-    return res.render("api/allfc.ejs");
-}
+const allfcPage = async (req, res) => {
+  return res.render("api/allfc.ejs");
+};
 
 const allambPage = async (req, res) => {
-    return res.render("api/allamb.ejs");
-}
+  return res.render("api/allamb.ejs");
+};
 
 const alljiliPage = async (req, res) => {
-    return res.render("api/alljili.ejs");
-}
+  return res.render("api/alljili.ejs");
+};
 
 const allybPage = async (req, res) => {
-    return res.render("api/allyb.ejs");
-}
+  return res.render("api/allyb.ejs");
+};
 
-const allhrgPage = async (req,res) => {
-    return res.render("api/allhrg.ejs");
-}
+const allhrgPage = async (req, res) => {
+  return res.render("api/allhrg.ejs");
+};
 
-const allonplayPage = async (req,res) => {
-    return res.render("api/allonplay.ejs");
-}
+const allonplayPage = async (req, res) => {
+  return res.render("api/allonplay.ejs");
+};
 
-const allinjoyPage = async (req,res) => {
-    return res.render("api/allinjoy.ejs");
-}
+const allinjoyPage = async (req, res) => {
+  return res.render("api/allinjoy.ejs");
+};
 
-const allswgPage = async (req,res) => {
-    return res.render("api/allswg.ejs");
-}
-
+const allswgPage = async (req, res) => {
+  return res.render("api/allswg.ejs");
+};
 
 // wallet
 
@@ -287,28 +294,41 @@ const transfer = async (req, res) => {
 
 // member page
 const mianPage = async (req, res) => {
-  let auth = req.cookies.auth;
-  const [user] = await connection.query(
-    "SELECT `level` FROM users WHERE `token` = ? ",
-    [auth],
-  );
-  const [settings] = await connection.query("SELECT `cskh` FROM admin_ac");
-  let cskh = settings[0].cskh;
-  let level = user[0].level;
-  return res.render("member/index.ejs", { level, cskh });
+  try {
+    let auth = req.cookies.auth;
+    const [user] = await connection.query(
+      "SELECT `level` FROM users WHERE `token` = ? ",
+      [auth],
+    );
+    const [settings] = await connection.query("SELECT `cskh` FROM admin_ac");
+    let cskh = settings && settings[0] ? settings[0].cskh : "";
+    let level = user && user[0] ? user[0].level : 0;
+    return res.render("member/index.ejs", { level, cskh });
+  } catch (err) {
+    console.error("Error in mianPage:", err);
+    return res.status(500).render("member/index.ejs", { level: 0, cskh: "" });
+  }
 };
 
 const settingsPage = async (req, res) => {
-  let auth = req.cookies.auth;
-  const [user] = await connection.query(
-    "SELECT * FROM users WHERE `token` = ? ",
-    [auth],
-  );
+  try {
+    let auth = req.cookies.auth;
+    const [user] = await connection.query(
+      "SELECT * FROM users WHERE `token` = ? ",
+      [auth],
+    );
 
-  return res.render("member/settings.ejs", {
-    NICKNAME: user[0].name_user,
-    USER_ID: user[0].id_user,
-  });
+    return res.render("member/settings.ejs", {
+      NICKNAME: user && user[0] ? user[0].name_user : "",
+      USER_ID: user && user[0] ? user[0].id_user : "",
+    });
+  } catch (err) {
+    console.error("Error in settingsPage:", err);
+    return res.status(500).render("member/settings.ejs", {
+      NICKNAME: "",
+      USER_ID: "",
+    });
+  }
 };
 
 const aboutPage = async (req, res) => {
@@ -344,13 +364,18 @@ const newtutorial = async (req, res) => {
 };
 
 const forgot = async (req, res) => {
-  let auth = req.cookies.auth;
-  const [user] = await connection.query(
-    "SELECT `time_otp` FROM users WHERE token = ? ",
-    [auth],
-  );
-  let time = user[0].time_otp;
-  return res.render("member/forgot.ejs", { time });
+  try {
+    let auth = req.cookies.auth;
+    const [user] = await connection.query(
+      "SELECT `time_otp` FROM users WHERE token = ? ",
+      [auth],
+    );
+    let time = user && user[0] ? user[0].time_otp : 0;
+    return res.render("member/forgot.ejs", { time });
+  } catch (err) {
+    console.error("Error in forgot:", err);
+    return res.status(500).render("member/forgot.ejs", { time: 0 });
+  }
 };
 
 const redenvelopes = async (req, res) => {
@@ -366,30 +391,38 @@ const myProfilePage = async (req, res) => {
 };
 
 const getSalaryRecord = async (req, res) => {
-  const auth = req.cookies.auth;
+  try {
+    const auth = req.cookies.auth;
 
-  const [rows] = await connection.query(`SELECT * FROM users WHERE token = ?`, [
-    auth,
-  ]);
-  let rowstr = rows[0];
-  if (!rows) {
+    const [rows] = await connection.query(`SELECT * FROM users WHERE token = ?`, [
+      auth,
+    ]);
+    if (!rows || rows.length === 0) {
+      return res.status(200).json({
+        message: "Failed",
+        status: false,
+      });
+    }
+    let rowstr = rows[0];
+    const [getPhone] = await connection.query(
+      `SELECT * FROM salary WHERE phone = ? ORDER BY time DESC`,
+      [rowstr.phone],
+    );
+
+    console.log("asdasdasd : " + rowstr.phone);
     return res.status(200).json({
+      message: "Success",
+      status: true,
+      data: {},
+      rows: getPhone,
+    });
+  } catch (err) {
+    console.error("Error in getSalaryRecord:", err);
+    return res.status(500).json({
       message: "Failed",
       status: false,
     });
   }
-  const [getPhone] = await connection.query(
-    `SELECT * FROM salary WHERE phone = ? ORDER BY time DESC`,
-    [rowstr.phone],
-  );
-
-  console.log("asdasdasd : " + [rows.phone]);
-  return res.status(200).json({
-    message: "Success",
-    status: true,
-    data: {},
-    rows: getPhone,
-  });
 };
 
 const homeController = {
@@ -422,7 +455,7 @@ const homeController = {
   riskAgreement,
   newtutorial,
   redenvelopes,
-  forgot, 
+  forgot,
   fishingPage,
   casinoPage,
   slotsPage,
@@ -441,7 +474,6 @@ const homeController = {
   allybPage,
   allhrgPage,
   allswgPage,
-  allybPage,
   allonplayPage,
   allinjoyPage,
   checkDes,
