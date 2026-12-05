@@ -35,6 +35,6 @@ socketIoController.sendMessageAdmin(io);
 //     return res.render("404.ejs");
 // });
 
-server.listen(port, () => {
+server.listen(port, "0.0.0.0", () => {
   console.log(`Connected success http://localhost:${port}`);
 });
