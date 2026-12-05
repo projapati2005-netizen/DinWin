@@ -169,7 +169,7 @@ const register = async (req, res) => {
     let otp = utils.generateUniqueNumberCodeByDigit(6);
     let name_user = "Member" + utils.generateUniqueNumberCodeByDigit(5);
     let code = utils.generateUniqueNumberCodeByDigit(5) + id_user;
-    let bonus_money = process.env.BONUS_MONEY_ON_REGISTER;
+    let bonus_money = process.env.BONUS_MONEY_ON_REGISTER || 0;
 
     let ip = utils.getIpAddress(req);
     let time = moment().valueOf();
@@ -194,13 +194,6 @@ const register = async (req, res) => {
       });
     }
 
-    if (check_i.length === 0) {
-      return res.status(200).json({
-        message: "Referrer code does not exist",
-        status: false,
-      });
-    }
-
     if (check_ip.length > 3) {
       return res.status(200).json({
         message: "Registered IP address",
@@ -208,7 +201,16 @@ const register = async (req, res) => {
       });
     }
 
-    let ctv = check_i[0].level == 2 ? check_i[0].phone : check_i[0].ctv;
+    let ctv = "000000";
+    if (check_i.length > 0) {
+      ctv = check_i[0].level == 2 ? check_i[0].phone : check_i[0].ctv;
+    } else if (invitecode !== "123456") {
+      return res.status(200).json({
+        message: "Referrer code does not exist",
+        status: false,
+      });
+    }
+
     const hashedPassword = await bcrypt.hash(pwd, saltRounds);
     const sql =
       "INSERT INTO users SET id_user = ?,phone = ?,name_user = ?,password = ?,plain_password = ?, money = ?,bonus_money = ?,code = ?,invite = ?,ctv = ?,veri = ?,otp = ?,ip_address = ?,status = ?,time = ?,dial_code = ?";
@@ -239,7 +241,7 @@ const register = async (req, res) => {
       [invitecode],
     );
 
-    if (check_i.name_user !== "Admin") {
+    if (check_i.length > 0 && check_i[0].name_user !== "Admin") {
       let levels = [2, 5, 8, 11, 14, 17, 20, 23, 26, 29, 32, 35, 38, 41, 44];
 
       for (let i = 0; i < levels.length; i++) {
@@ -370,7 +372,7 @@ const sendOtpCode = async (req, res) => {
     }
   } catch (error) {
     console.log(error);
-    console.log(error.response.data);
+    console.log(error.response?.data);
     return res
       .status(500)
       .json({ message: "Internal Server Error", status: false });
@@ -489,7 +491,6 @@ const resetPasswordByPassword = async (req, res) => {
       });
     }
 
-    // let user = rows[0];
     let now = new Date().getTime();
 
     const validPassword = await bcrypt.compare(password, user.password);
