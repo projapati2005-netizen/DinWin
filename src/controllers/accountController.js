@@ -8,7 +8,8 @@ import bcrypt from "bcrypt";
 import _ from "lodash";
 
 const timeNow = Date.now();
-const saltRounds = parseInt(process.env.SALT_ROUNDS || 5);
+const saltRounds = parseInt(process.env.SALT_ROUNDS || "5", 10);
+const jwtSecret = process.env.JWT_ACCESS_TOKEN || "dinwin_jwt_secret_key_2026";
 
 const loginPage = async (req, res) => {
   return res.render("account/login.ejs");
@@ -27,40 +28,43 @@ const forgotResetPage = async (req, res) => {
 };
 
 const keFuMenu = async (req, res) => {
-  let auth = req.cookies.auth;
+  try {
+    let auth = req.cookies?.auth;
 
-  const [users] = await connection.query(
-    "SELECT `level`, `ctv` FROM users WHERE token = ?",
-    [auth],
-  );
-
-  let telegram = "";
-  if (users.length == 0) {
-    let [settings] = await connection.query(
-      "SELECT `telegram`, `cskh` FROM admin_ac",
+    const [users] = await connection.query(
+      "SELECT `level`, `ctv` FROM users WHERE token = ?",
+      [auth],
     );
-    telegram = settings[0].telegram;
-  } else {
-    if (users[0].level != 0) {
-      var [settings] = await connection.query("SELECT * FROM admin_ac");
-    } else {
-      var [check] = await connection.query(
-        "SELECT `telegram` FROM point_list WHERE phone = ?",
-        [users[0].ctv],
+
+    let telegram = "";
+    if (users.length == 0) {
+      let [settings] = await connection.query(
+        "SELECT `telegram`, `cskh` FROM admin_ac",
       );
-      if (check.length == 0) {
-        var [settings] = await connection.query("SELECT * FROM admin_ac");
+      telegram = settings[0]?.telegram || "";
+    } else {
+      let settings = [];
+      if (users[0].level != 0) {
+        [settings] = await connection.query("SELECT * FROM admin_ac");
       } else {
-        var [settings] = await connection.query(
+        const [check] = await connection.query(
           "SELECT `telegram` FROM point_list WHERE phone = ?",
           [users[0].ctv],
         );
+        if (check.length == 0) {
+          [settings] = await connection.query("SELECT * FROM admin_ac");
+        } else {
+          settings = check;
+        }
       }
+      telegram = settings[0]?.telegram || "";
     }
-    telegram = settings[0].telegram;
-  }
 
-  return res.render("keFuMenu.ejs", { telegram });
+    return res.render("keFuMenu.ejs", { telegram });
+  } catch (error) {
+    console.log(error);
+    return res.render("keFuMenu.ejs", { telegram: "" });
+  }
 };
 
 const login = async (req, res) => {
@@ -112,19 +116,27 @@ const login = async (req, res) => {
         user: { ...others },
         timeNow: timeNow,
       },
-      process.env.JWT_ACCESS_TOKEN,
+      jwtSecret,
       { expiresIn: "1d" },
     );
 
+    const tokenHash = md5(accessToken);
     await connection.execute(
       "UPDATE `users` SET `token` = ? WHERE `phone` = ? ",
-      [md5(accessToken), phoneNumber],
+      [tokenHash, phoneNumber],
     );
+
+    res.cookie("auth", tokenHash, {
+      httpOnly: false,
+      sameSite: "lax",
+      maxAge: 24 * 60 * 60 * 1000,
+    });
+
     return res.status(200).json({
       message: "Login Successfully!",
       status: true,
       token: accessToken,
-      value: md5(accessToken),
+      value: tokenHash,
     });
   } catch (error) {
     console.log(error);
@@ -232,9 +244,14 @@ const register = async (req, res) => {
       time,
       dialCode,
     ]);
-    await connection.execute("INSERT INTO point_list SET phone = ?", [
-      phoneNumber,
-    ]);
+
+    try {
+      await connection.execute("INSERT INTO point_list SET phone = ?", [
+        phoneNumber,
+      ]);
+    } catch (e) {
+      console.log("point_list insert skipped:", e.message);
+    }
 
     let [check_code] = await connection.query(
       "SELECT * FROM users WHERE invite = ? ",
@@ -255,8 +272,12 @@ const register = async (req, res) => {
       }
     }
 
-    let sql4 = "INSERT INTO turn_over SET phone = ?, code = ?, invite = ?";
-    await connection.query(sql4, [phoneNumber, code, invitecode]);
+    try {
+      let sql4 = "INSERT INTO turn_over SET phone = ?, code = ?, invite = ?";
+      await connection.query(sql4, [phoneNumber, code, invitecode]);
+    } catch (e) {
+      console.log("turn_over insert skipped:", e.message);
+    }
 
     const [rows] = await connection.query(
       "SELECT * FROM users WHERE phone = ?",
@@ -278,20 +299,27 @@ const register = async (req, res) => {
         },
         timeNow: timeNow,
       },
-      process.env.JWT_ACCESS_TOKEN,
+      jwtSecret,
       { expiresIn: "1d" },
     );
 
+    const tokenHash = md5(accessToken);
     await connection.execute(
       "UPDATE `users` SET `token` = ? WHERE `phone` = ? ",
-      [md5(accessToken), phoneNumber],
+      [tokenHash, phoneNumber],
     );
+
+    res.cookie("auth", tokenHash, {
+      httpOnly: false,
+      sameSite: "lax",
+      maxAge: 24 * 60 * 60 * 1000,
+    });
 
     return res.status(200).json({
       message: "Registered successfully",
       status: true,
       token: accessToken,
-      value: md5(accessToken),
+      value: tokenHash,
     });
   } catch (error) {
     console.log(error);
@@ -449,7 +477,7 @@ const resetPasswordByOtpAndPhone = async (req, res) => {
 
 const resetPasswordByPassword = async (req, res) => {
   try {
-    let auth = req.cookies.auth;
+    let auth = req.cookies?.auth;
     const schema = Joi.object({
       password: Joi.string().min(6).required(),
       newPassWord: Joi.string().min(6).required(),
@@ -465,10 +493,6 @@ const resetPasswordByPassword = async (req, res) => {
     }
 
     let { password, newPassWord, RePassWord } = req.body;
-
-    console.log(password);
-    console.log(newPassWord);
-    console.log(RePassWord);
 
     if (newPassWord !== RePassWord) {
       return res.status(200).json({
@@ -537,7 +561,7 @@ const updateUsernameAPI = async (req, res) => {
       });
     }
 
-    let auth = req.cookies.auth;
+    let auth = req.cookies?.auth;
     let nickname = _.trim(req.body?.nickname || "");
 
     const [rows] = await connection.query(
@@ -582,7 +606,7 @@ const updateAvatarAPI = async (req, res) => {
       });
     }
 
-    let auth = req.cookies.auth;
+    let auth = req.cookies?.auth;
     let avatar = _.trim(req.body?.avatar || "");
 
     const [rows] = await connection.query(
@@ -620,9 +644,17 @@ const utils = {
   },
   getIpAddress(req) {
     let ipAddress =
-      req.headers["x-forwarded-for"] || req.connection.remoteAddress;
-    if (ipAddress.substr(0, 7) == "::ffff:") {
-      ipAddress = ipAddress.substr(7);
+      req.headers?.["x-forwarded-for"] ||
+      req.socket?.remoteAddress ||
+      req.connection?.remoteAddress ||
+      req.ip ||
+      "0.0.0.0";
+    if (Array.isArray(ipAddress)) {
+      ipAddress = ipAddress[0];
+    }
+    ipAddress = String(ipAddress).split(",")[0].trim();
+    if (ipAddress.startsWith("::ffff:")) {
+      ipAddress = ipAddress.slice(7);
     }
     return ipAddress;
   },
