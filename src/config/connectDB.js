@@ -4,7 +4,10 @@ import mysql from "mysql2/promise";
 const useSSL =
   process.env.DATABASE_SSL === "true" ||
   process.env.DB_SSL === "true" ||
-  Boolean(process.env.DATABASE_HOST && !process.env.DATABASE_HOST.includes("localhost"));
+  Boolean(
+    process.env.DATABASE_HOST &&
+      !process.env.DATABASE_HOST.includes("localhost")
+  );
 
 const connection = mysql.createPool({
   host: process.env.DATABASE_HOST,
