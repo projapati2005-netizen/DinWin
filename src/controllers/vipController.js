@@ -102,32 +102,32 @@ const getSubordinateDataByPhone = async (phone) => {
     "SELECT SUM(money) as totalBettingAmount FROM minutes_1 WHERE phone = ?",
     [phone],
   );
-  const gameWingoBettingAmount = gameWingo[0].totalBettingAmount || 0;
+  const gameWingoBettingAmount = gameWingo[0]?.totalBettingAmount || 0;
 
   const [gameK3] = await connection.query(
     "SELECT SUM(money) as totalBettingAmount FROM result_k3 WHERE phone = ?",
     [phone],
   );
-  const gameK3BettingAmount = gameK3[0].totalBettingAmount || 0;
+  const gameK3BettingAmount = gameK3[0]?.totalBettingAmount || 0;
 
   const [game5D] = await connection.query(
     "SELECT SUM(money) as totalBettingAmount FROM result_5d WHERE phone = ?",
     [phone],
   );
-  const game5DBettingAmount = game5D[0].totalBettingAmount || 0;
+  const game5DBettingAmount = game5D[0]?.totalBettingAmount || 0;
 
   const [gameTrxWingo] = await connection.query(
     "SELECT SUM(money) as totalBettingAmount FROM trx_wingo_bets WHERE phone = ?",
     [phone],
   );
-  const gameTrxWingoBettingAmount = gameTrxWingo[0].totalBettingAmount || 0;
+  const gameTrxWingoBettingAmount = gameTrxWingo[0]?.totalBettingAmount || 0;
 
   return {
     bettingAmount:
-      parseInt(gameWingoBettingAmount) +
-      parseInt(gameK3BettingAmount) +
-      parseInt(game5DBettingAmount) +
-      parseInt(gameTrxWingoBettingAmount),
+      parseInt(gameWingoBettingAmount, 10) +
+      parseInt(gameK3BettingAmount, 10) +
+      parseInt(game5DBettingAmount, 10) +
+      parseInt(gameTrxWingoBettingAmount, 10),
   };
 };
 
@@ -147,8 +147,12 @@ const insertRewordClaim = async ({
 // ------------------------------------------------------------------------------
 
 // controllers -----------------------------------------------------------------
+let isReleasingVip = false;
 
 const releaseVIPLevel = async () => {
+  if (isReleasingVip) return;
+  isReleasingVip = true;
+
   try {
     const [users] = await connection.query(
       "SELECT `vip_level`, `phone`, `money` FROM `users`"
@@ -172,7 +176,7 @@ const releaseVIPLevel = async () => {
         }
       });
 
-      if (currentVipLevel.level === 0) {
+      if (!currentVipLevel || currentVipLevel.level === 0) {
         continue;
       }
 
@@ -244,11 +248,13 @@ const releaseVIPLevel = async () => {
     }
   } catch (error) {
     console.log("Error in releaseVIPLevel:", error);
+  } finally {
+    isReleasingVip = false;
   }
 };
 
-// Set interval to call releaseVIPLevel function every 5 seconds
-setInterval(releaseVIPLevel, 5000);
+// Set interval to call releaseVIPLevel function every 60 seconds
+setInterval(releaseVIPLevel, 60000);
 
 const getMyVIPLevelInfo = async (req, res) => {
   try {
@@ -262,6 +268,11 @@ const getMyVIPLevelInfo = async (req, res) => {
       "SELECT `phone`, `vip_level` FROM `users` WHERE `token` = ?",
       [authToken],
     );
+
+    if (!users || users.length === 0) {
+      return res.status(404).json({ status: false, message: "User not found" });
+    }
+
     const phone = users[0].phone;
     const vipLevel = users[0].vip_level;
 
@@ -299,6 +310,11 @@ const getVIPHistory = async (req, res) => {
       "SELECT `phone` FROM `users` WHERE `token` = ?",
       [authToken],
     );
+
+    if (!users || users.length === 0) {
+      return res.status(404).json({ status: false, message: "User not found" });
+    }
+
     const phone = users[0].phone;
 
     const [claimedRewards] = await connection.execute(
