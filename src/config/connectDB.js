@@ -15,14 +15,4 @@ const pool = mysql.createPool({
   },
 });
 
-(async () => {
-  try {
-    const conn = await pool.getConnection();
-    console.log('TiDB Cloud MySQL connected successfully');
-    conn.release();
-  } catch (err) {
-    console.error('Database connection failed:', err.message);
-  }
-})();
-
 export default pool;
