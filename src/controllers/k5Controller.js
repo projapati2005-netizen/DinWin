@@ -437,14 +437,23 @@ const add5D = async (game) => {
 
     if (isPendingGame) {
       let result2 = makeGameResult(5);
-      const [setting] = await connection.query("SELECT * FROM `admin_ac` ");
+      const [setting] = await connection.query("SELECT * FROM `admin_ac` LIMIT 1");
+      let settingRow = setting && setting[0] ? setting[0] : {};
       let period = k5D[0].period;
 
-      let nextResult = "";
-      if (game == 1) nextResult = setting[0].k5d;
-      if (game == 3) nextResult = setting[0].k5d3;
-      if (game == 5) nextResult = setting[0].k5d5;
-      if (game == 10) nextResult = setting[0].k5d10;
+      let nextResult = "-1";
+      if (game == 1 && settingRow.k5d !== undefined && settingRow.k5d !== null) {
+        nextResult = String(settingRow.k5d);
+      }
+      if (game == 3 && settingRow.k5d3 !== undefined && settingRow.k5d3 !== null) {
+        nextResult = String(settingRow.k5d3);
+      }
+      if (game == 5 && settingRow.k5d5 !== undefined && settingRow.k5d5 !== null) {
+        nextResult = String(settingRow.k5d5);
+      }
+      if (game == 10 && settingRow.k5d10 !== undefined && settingRow.k5d10 !== null) {
+        nextResult = String(settingRow.k5d10);
+      }
 
       let newArr = "";
       if (nextResult == "-1") {
@@ -473,12 +482,10 @@ const add5D = async (game) => {
           [result, 1, period],
         );
       }
-      if (game == 1) join = "k5d";
-      if (game == 3) join = "k5d3";
-      if (game == 5) join = "k5d5";
-      if (game == 10) join = "k5d10";
 
-      await connection.execute(`UPDATE admin_ac SET ${join} = ?`, [newArr]);
+      if (join && setting && setting[0] && join in setting[0]) {
+        await connection.execute(`UPDATE admin_ac SET ${join} = ?`, [newArr]);
+      }
     }
 
     let timeNow = Date.now();
@@ -500,6 +507,7 @@ async function funHanding(game) {
   const [k5d] = await connection.query(
     `SELECT * FROM 5d WHERE status != 0 AND game = ${game} ORDER BY id DESC LIMIT 1 `,
   );
+  if (!k5d || k5d.length === 0) return;
   let k5dInfo = k5d[0];
 
   // update ket qua
@@ -728,7 +736,7 @@ async function funHanding(game) {
     }
   }
 
-  // xử lý game e
+  // xử lý game total
   const [joinTotal] = await connection.execute(
     `SELECT id, bet FROM result_5d WHERE status = 0 AND game = ${game} AND join_bet = 'total' `,
   );
@@ -802,3 +810,4 @@ const k5Controller = {
 };
 
 export default k5Controller;
+
