@@ -156,105 +156,6 @@ const rosesPlus = async (auth, money) => {
   }
 };
 
-// const rosesPlus = async (auth, money) => {
-//     const [level] = await connection.query('SELECT * FROM level ');
-//     let level0 = level[0];
-
-//     const [user] = await connection.query('SELECT `phone`, `code`, `invite` FROM users WHERE token = ? AND veri = 1  LIMIT 1 ', [auth]);
-//     let userInfo = user[0];
-//     const [f1] = await connection.query('SELECT `phone`, `code`, `invite`, `rank` FROM users WHERE code = ? AND veri = 1  LIMIT 1 ', [userInfo.invite]);
-//     if (money >= 10000) {
-//         if (f1.length > 0) {
-//             let infoF1 = f1[0];
-//             let rosesF1 = (money / 100) * level0.f1;
-//             await connection.query('UPDATE users SET money = money + ?, roses_f1 = roses_f1 + ?, roses_f = roses_f + ?, roses_today = roses_today + ? WHERE phone = ? ', [rosesF1, rosesF1, rosesF1, rosesF1, infoF1.phone]);
-//             const [f2] = await connection.query('SELECT `phone`, `code`, `invite`, `rank` FROM users WHERE code = ? AND veri = 1  LIMIT 1 ', [infoF1.invite]);
-//             if (f2.length > 0) {
-//                 let infoF2 = f2[0];
-//                 let rosesF2 = (money / 100) * level0.f2;
-//                 await connection.query('UPDATE users SET money = money + ?, roses_f = roses_f + ?, roses_today = roses_today + ? WHERE phone = ? ', [rosesF2, rosesF2, rosesF2, infoF2.phone]);
-//                 const [f3] = await connection.query('SELECT `phone`, `code`, `invite`, `rank` FROM users WHERE code = ? AND veri = 1  LIMIT 1 ', [infoF2.invite]);
-//                 if (f3.length > 0) {
-//                     let infoF3 = f3[0];
-//                     let rosesF3 = (money / 100) * level0.f3;
-//                     await connection.query('UPDATE users SET money = money + ?, roses_f = roses_f + ?, roses_today = roses_today + ? WHERE phone = ? ', [rosesF3, rosesF3, rosesF3, infoF3.phone]);
-//                     const [f4] = await connection.query('SELECT `phone`, `code`, `invite`, `rank` FROM users WHERE code = ? AND veri = 1  LIMIT 1 ', [infoF3.invite]);
-//                     if (f4.length > 0) {
-//                         let infoF4 = f4[0];
-//                         let rosesF4 = (money / 100) * level0.f4;
-//                         await connection.query('UPDATE users SET money = money + ?, roses_f = roses_f + ?, roses_today = roses_today + ? WHERE phone = ? ', [rosesF4, rosesF4, rosesF4, infoF4.phone]);
-//                     }
-//                 }
-//             }
-
-//         }
-//     }
-// }
-
-// const rosesPlus = async (auth, money) => {
-//     const [level] = await connection.query('SELECT * FROM level ');
-
-//     const [user] = await connection.query('SELECT `phone`, `code`, `invite`, `user_level` FROM users WHERE token = ? AND veri = 1 LIMIT 1 ', [auth]);
-//     let userInfo = user[0];
-//     const [f1] = await connection.query('SELECT `phone`, `code`, `invite`, `rank`, `user_level` FROM users WHERE code = ? AND veri = 1 LIMIT 1 ', [userInfo.invite]);
-
-//     if (money < 300) {
-//         return; // No need to proceed if money is less than 300
-//     }
-
-//     if (f1.length === 0) {
-//         return; // No referrer found
-//     }
-
-//     let infoF1 = f1[0];
-
-//     const f2 = await connection.query('SELECT `phone`, `code`, `invite`, `rank`, `user_level` FROM users WHERE code = ? AND veri = 1 LIMIT 1 ', [infoF1.invite]);
-//     if (f2.length > 0) {
-//         let infoF2 = f2[0];
-//         if (infoF2.user_level >= 2) {
-//             let rosesF2 = (money / 100) * level[1].f1;
-//             await connection.query('UPDATE users SET money = money + ?, roses_f = roses_f + ?, roses_today = roses_today + ? WHERE phone = ? ', [rosesF2, rosesF2, rosesF2, infoF2.phone]);
-//         }
-
-//         const f3 = await connection.query('SELECT `phone`, `code`, `invite`, `rank`, `user_level` FROM users WHERE code = ? AND veri = 1 LIMIT 1 ', [infoF2.invite]);
-//         if (f3.length > 0) {
-//             let infoF3 = f3[0];
-//             if (infoF3.user_level >= 3) {
-//                 let rosesF3 = (money / 100) * level[2].f1;
-//                 await connection.query('UPDATE users SET money = money + ?, roses_f = roses_f + ?, roses_today = roses_today + ? WHERE phone = ? ', [rosesF3, rosesF3, rosesF3, infoF3.phone]);
-//             }
-
-//             const f4 = await connection.query('SELECT `phone`, `code`, `invite`, `rank`, `user_level` FROM users WHERE code = ? AND veri = 1 LIMIT 1 ', [infoF3.invite]);
-//             if (f4.length > 0) {
-//                 let infoF4 = f4[0];
-//                 if (infoF4.user_level >= 4) {
-//                     let rosesF4 = (money / 100) * level[3].f1;
-//                     await connection.query('UPDATE users SET money = money + ?, roses_f = roses_f + ?, roses_today = roses_today + ? WHERE phone = ? ', [rosesF4, rosesF4, rosesF4, infoF4.phone]);
-//                 }
-//             }
-//         }
-//     }
-// }
-
-// const rosesPlus = async (auth, money) => {
-//     const [level] = await connection.query('SELECT * FROM level ');
-//     const [user] = await connection.query('SELECT `phone`, `code`, `invite` FROM users WHERE token = ? AND veri = 1  LIMIT 1 ', [auth]);
-//     let userInfo = user[0];
-//     const [f1] = await connection.query('SELECT `phone`, `code`, `invite`, `rank` FROM users WHERE code = ? AND veri = 1  LIMIT 1 ', [userInfo.invite]);
-//     let infoF1 = f1[0];
-
-//     const [check_invite] = await connection.query('SELECT * FROM users WHERE invite = ?', [userInfo.invite]);
-//     if (money >= 300) {
-//         let levels = [2, 5, 8, 11, 14, 17, 20, 23, 26, 29, 32, 35, 38, 41, 44];
-//         let levelIndex = levels.findIndex(levelThreshold => check_invite.length < levelThreshold);
-
-//         if (levelIndex !== -1) {
-//             let rosesF1 = (money / 100) * level[levelIndex].f1;
-//             await connection.query('UPDATE users SET money = money + ?, roses_f1 = roses_f1 + ?, roses_f = roses_f + ?, roses_today = roses_today + ? WHERE phone = ? ', [rosesF1, rosesF1, rosesF1, rosesF1, infoF1.phone]);
-//         }
-//     }
-// }
-
 const betTrxWingo = async (req, res) => {
   try {
     let { typeid, join, x, money } = req.body;
@@ -441,24 +342,6 @@ const betTrxWingo = async (req, res) => {
         [auth],
       );
       await rosesPlus(auth, money * x);
-      // const [level] = await connection.query('SELECT * FROM level ');
-      // let level0 = level[0];
-      // const sql2 = `INSERT INTO roses SET
-      // phone = ?,
-      // code = ?,
-      // invite = ?,
-      // f1 = ?,
-      // f2 = ?,
-      // f3 = ?,
-      // f4 = ?,
-      // time = ?`;
-      // let total_m = money * x;
-      // let f1 = (total_m / 100) * level0.f1;
-      // let f2 = (total_m / 100) * level0.f2;
-      // let f3 = (total_m / 100) * level0.f3;
-      // let f4 = (total_m / 100) * level0.f4;
-      // await connection.query(sql2, [userInfo.phone, userInfo.code, userInfo.invite, f1, f2, f3, f4, timeNow]);
-      // console.log(level);
       return res.status(200).json({
         message: "Successful bet",
         status: true,
@@ -560,11 +443,6 @@ const listOrderOld = async (req, res) => {
 
 const GetMyEmerdList = async (req, res) => {
   let { typeid, pageno, pageto } = req.body;
-
-  // if (!pageno || !pageto) {
-  //     pageno = 0;
-  //     pageto = 10;
-  // }
 
   if (typeid != 1 && typeid != 3 && typeid != 5 && typeid != 10) {
     return res.status(200).json({
@@ -684,8 +562,6 @@ const addTrxWingo = async (game) => {
     if (game == 5) join = TRX_WINGO_GAME_TYPE_MAP.MIN_5;
     if (game == 10) join = TRX_WINGO_GAME_TYPE_MAP.MIN_10;
 
-    // console.log(join)
-
     const [trxWingoNow] = await connection.query(
       "SELECT period FROM trx_wingo_game WHERE status = 0 AND game = ? ORDER BY id DESC LIMIT 1",
       [join],
@@ -697,7 +573,6 @@ const addTrxWingo = async (game) => {
       : 0;
 
     if (isPendingGame) {
-      // console.log("TRX WINGO GAME PENDING GAME INSERTIONS Start")
       const isAdminManipulatedResult = false;
 
       if (isAdminManipulatedResult) {
@@ -710,19 +585,24 @@ const addTrxWingo = async (game) => {
           },
         });
 
-        const NextBlock = response.data.data
-          .map((item) => {
-            return {
+        const blocks = Array.isArray(response?.data?.data)
+          ? response.data.data.map((item) => ({
               id: item.number,
               hash: item.hash,
               blockTime: item.timestamp,
               timeSS: moment(item.timestamp).format("ss"),
-            };
-          })
-          .find((item) => item.timeSS === process.env.TRX_WINGO_GAME_TIME_SS);
+            }))
+          : [];
 
-        if (NextBlock === undefined) {
-          throw new Error("NextBlock is undefined");
+        const matchedBlock = process.env.TRX_WINGO_GAME_TIME_SS
+          ? blocks.find((item) => item.timeSS === process.env.TRX_WINGO_GAME_TIME_SS)
+          : null;
+
+        const NextBlock = matchedBlock || blocks[0];
+
+        if (!NextBlock || !NextBlock.hash) {
+          console.log("TRX Wingo: No valid block found from Tronscan API");
+          return;
         }
 
         const BlockId = NextBlock.id;
@@ -730,13 +610,6 @@ const addTrxWingo = async (game) => {
         const Hash = NextBlock.hash;
 
         let Result = generateResultByHash(Hash);
-
-        // console.log({
-        //    BlockId,
-        //    BlockTime: moment(BlockTime).format("HH:mm:ss"),
-        //    Hash,
-        //    Result,
-        // })
 
         await connection.query(
           `
@@ -754,8 +627,6 @@ const addTrxWingo = async (game) => {
             join,
           ],
         );
-
-        // console.log("TRX WINGO GAME PENDING GAME INSERTIONS Successfully")
       }
     }
 
@@ -777,7 +648,6 @@ const addTrxWingo = async (game) => {
       "INSERT INTO trx_wingo_game SET period = ?, result = 0, game = ?, status = 0, block_id = 0, block_time = '', hash = '', time = ?",
       [NewGamePeriod, join, timeNow],
     );
-    // console.log("TRX WINGO GAME INSERT SUCCESSFULLY")
   } catch (error) {
     if (error?.response?.status === 403) {
       console.log("API Quota Exceeded for 30 seconds");
@@ -825,14 +695,6 @@ const handlingTrxWingo1P = async (typeid) => {
       let total = orders.money;
       let phone = orders.phone;
       let winAmount = calculateWinAmount(bet, result, total);
-      // x - green
-      // t - Violet
-      // d - red
-
-      // Sirf 1-4 aur 6-9 tk hi *9 aana chahiye
-      // Aur 0 aur 5 pe *4.5
-      // Aur red aur green pe *2
-      // 1,2,3,4,6,7,8,9
 
       const [users] = await connection.query(
         "SELECT `money` FROM `users` WHERE `phone` = ?",
@@ -863,7 +725,7 @@ const handlingTrxWingo1P = async (typeid) => {
 
 const batchUpdateBetStatus = async (result, game) => {
   const validBets = getValidBets(result);
-  const batchSize = 1000; // Adjust this based on your data volume and server capacity
+  const batchSize = 1000;
   let offset = 0;
 
   while (true) {
@@ -874,7 +736,7 @@ const batchUpdateBetStatus = async (result, game) => {
       [game, ...validBets],
     );
 
-    if (rows.affectedRows === 0) break; // No more rows to update
+    if (rows.affectedRows === 0) break;
     offset += batchSize;
   }
 };
