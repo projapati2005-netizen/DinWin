@@ -22,13 +22,23 @@ const gameCategoriesPage = (GameCategoriesId) => async (req, res) => {
       },
     });
 
-    const slotsGame = response?.data?.gameData.find(
+    const slotsGame = response?.data?.gameData?.find(
       (item) => item.id === GameCategoriesId,
     );
 
+    if (!slotsGame) {
+      return res.render("jili/index.ejs", {
+        gameName: "Games",
+        gameList: [],
+        headerDisplay: "",
+        tabAddressJili: req._parsedOriginalUrl.pathname.split("/")[2],
+        tabAddressJdb: req._parsedOriginalUrl.pathname.split("/")[2],
+      });
+    }
+
     return res.render("jili/index.ejs", {
       gameName: slotsGame.name,
-      gameList: slotsGame.list,
+      gameList: slotsGame.list || [],
       headerDisplay: "",
       tabAddressJili: req._parsedOriginalUrl.pathname.split("/")[2],
       tabAddressJdb: req._parsedOriginalUrl.pathname.split("/")[2],
@@ -55,16 +65,12 @@ const gameSlotsPage = (GameCategoriesId) => async (req, res) => {
 
     console.log(response?.data?.gameData);
 
-    const slotsGame = response?.data?.gameData.find(
+    const slotsGame = response?.data?.gameData?.find(
       (item) => item.id === GameCategoriesId,
     );
 
     return res.render("jili/slots.ejs", {
-      // gameName: slotsGame.name,
-      gameList: slotsGame.list,
-      // headerDisplay: "",
-      // tabAddressJili: req._parsedOriginalUrl.pathname.split("/")[2],
-      // tabAddressJdb: req._parsedOriginalUrl.pathname.split("/")[2],
+      gameList: slotsGame?.list || [],
     });
   } catch (error) {
     console.log(error);
@@ -84,7 +90,7 @@ const getGameLink = async (req, res) => {
       [token],
     );
 
-    if (auth !== rows[0].token && rows[0].status !== 1) {
+    if (!rows[0] || token !== rows[0].token || rows[0].status !== 1) {
       return res.status(400).json({
         message: "Login is required to access this api",
         isAuthorized: false,
@@ -123,12 +129,15 @@ const getGameLink = async (req, res) => {
       },
     });
 
-    // return res.status(200).json({
-    //    message: "Game link generated successfully!",
-    //    gameLink: response?.data?.gameLink,
-    //    isAuthorized: true,
-    // })
-    return res.redirect(response?.data?.gameLink);
+    const gameLink = response?.data?.gameLink;
+    if (!gameLink) {
+      return res.status(503).json({
+        message: "Game server is currently unavailable!",
+        isAuthorized: true,
+      });
+    }
+
+    return res.redirect(gameLink);
   } catch (error) {
     console.log(error);
     console.log(error?.response?.data);
@@ -164,7 +173,6 @@ const gameList = async (req, res) => {
 const auth = async (req, res) => {
   try {
     const { reqId, token } = req.body;
-    // Check if reqId and token are provided
     if (!reqId || !token) {
       return res
         .status(400)
@@ -176,21 +184,18 @@ const auth = async (req, res) => {
       [token],
     );
 
-    // Check if token exists in the users database
     if (rows[0]?.status == 1) {
-      // Get user details from the database
       const username = rows[0]?.phone;
       const balance = rows[0]?.money;
-      const token = rows[0]?.token;
+      const userToken = rows[0]?.token;
 
-      // Return the user details as the response
       return res.status(200).json({
         errorCode: 0,
         message: "Success",
         currency: "INR",
         username,
         balance,
-        token,
+        token: userToken,
       });
     }
 
@@ -221,32 +226,11 @@ const bet = async (req, res) => {
   const statementType = req.body?.statementType;
   const gameCategory = req.body?.gameCategory;
   const freeSpinData = req.body?.freeSpinData;
-  // console.log("bet");
-  // console.log(reqId);
-  // console.log(token);
-  try {
-    // // console.log({
-    //    reqId,
-    //    token,
-    //    currency,
-    //    game,
-    //    wagersTime,
-    //    betAmount,
-    //    round,
-    //    winloseAmount,
-    //    isFreeRound,
-    //    userId,
-    //    transactionId,
-    //    platform,
-    //    statementType,
-    //    gameCategory,
-    //    freeSpinData,
-    // })
 
+  try {
     console.log("Player Bet Request");
     console.log(req.body);
 
-    // Check if reqId and token are provided
     if (!reqId || !token) {
       return res
         .status(400)
@@ -258,20 +242,12 @@ const bet = async (req, res) => {
       [token],
     );
 
-    // Check if token exists in the users database
     if (rows[0]?.status == 1) {
-      // console.log(rows[0]?.status, 1)
-      // Get user details from the database
       const username = rows[0]?.phone;
       const balance = rows[0]?.money;
-      const token = rows[0]?.token;
+      const userToken = rows[0]?.token;
 
-      // console.log(balance, betAmount, winloseAmount)
       if (balance < betAmount) {
-        // console.log({
-        //    errorCode: 2,
-        //    message: "Not enough balance to bet",
-        // });
         return res.status(400).json({
           errorCode: 2,
           message: "Not enough balance to bet",
@@ -287,7 +263,6 @@ const bet = async (req, res) => {
         [finalAmount, finalAmount, username],
       );
 
-      // Return the user details as the response
       return res.status(200).json({
         errorCode: 0,
         message: "success",
@@ -295,7 +270,7 @@ const bet = async (req, res) => {
         currency: "INR",
         balance: finalAmount,
         txId: transactionId,
-        token,
+        token: userToken,
       });
     }
 
@@ -313,44 +288,13 @@ const bet = async (req, res) => {
 const cancelBet = async (req, res) => {
   const reqId = req.body?.reqId;
   const token = req.body?.token;
-  // const currency = req.body?.currency
-  // const game = req.body?.game
-  // const wagersTime = req.body?.wagersTime
   const betAmount = req.body?.betAmount;
-  // const round = req.body?.["round(*)"]
   const winloseAmount = req.body?.winloseAmount;
-  // const userId = req.body?.userId
-  // const transactionId = req.body?.transactionId
-  // const platform = req.body?.platform
-  // const statementType = req.body?.statementType
-  // const gameCategory = req.body?.gameCategory
-  // const freeSpinData = req.body?.freeSpinData
-  // console.log("cancelBet");
-  // console.log(reqId);
-  // console.log(token);
-  try {
-    // // console.log({
-    //    reqId,
-    //    token,
-    //    currency,
-    //    game,
-    //    wagersTime,
-    //    betAmount,
-    //    round,
-    //    winloseAmount,
-    //    isFreeRound,
-    //    userId,
-    //    transactionId,
-    //    platform,
-    //    statementType,
-    //    gameCategory,
-    //    freeSpinData,
-    // })
 
+  try {
     console.log("Player cancelBet Request");
     console.log(req.body);
 
-    // Check if reqId and token are provided
     if (!reqId || !token) {
       return res.status(400).json({
         errorCode: 4,
@@ -363,24 +307,11 @@ const cancelBet = async (req, res) => {
       [token],
     );
 
-    // console.log("cancelBet")
-
-    // Check if token exists in the users database
     if (rows[0]?.status == 1) {
       const username = rows[0]?.phone;
       const balance = rows[0]?.money;
-      const token = rows[0]?.token;
+      const userToken = rows[0]?.token;
 
-      // if (balance <= betAmount) {
-      //    return res.status(400).json({
-      //       errorCode: 2,
-      //       message: "Bet request failed!",
-      //    })
-      // }
-      // console.log(balance);
-      // console.log(betAmount);
-      // console.log(winloseAmount);
-      // console.log(balance, preserve, betAmount, winloseAmount)
       console.log("finalAmount", Number(balance + betAmount - winloseAmount));
 
       const finalAmount = Number(balance + betAmount - winloseAmount);
@@ -390,14 +321,13 @@ const cancelBet = async (req, res) => {
         [finalAmount, finalAmount, username],
       );
 
-      // Return the user details as the response
       return res.status(200).json({
         errorCode: 0,
         message: "success",
         username,
         currency: "INR",
         balance: finalAmount,
-        token,
+        token: userToken,
       });
     }
 
@@ -415,44 +345,14 @@ const cancelBet = async (req, res) => {
 const sessionBet = async (req, res) => {
   const reqId = req.body?.reqId;
   const token = req.body?.token;
-  // const currency = req.body?.currency
-  // const game = req.body?.game
-  // const wagersTime = req.body?.wagersTime
   const betAmount = req.body?.betAmount;
-  // const round = req.body?.["round(*)"]
   const winloseAmount = req.body?.winloseAmount;
   const preserve = req.body?.preserve;
-  // const isFreeRound = req.body?.isFreeRound
-  // const userId = req.body?.userId
-  // const transactionId = req.body?.transactionId
-  // const platform = req.body?.platform
-  // const statementType = req.body?.statementType
-  // const gameCategory = req.body?.gameCategory
-  // const freeSpinData = req.body?.freeSpinData
-  // console.log("sessionBet");
 
   console.log("Player sessionBet Request");
   console.log(req.body);
-  try {
-    // // console.log({
-    //    reqId,
-    //    token,
-    //    currency,
-    //    game,
-    //    wagersTime,
-    //    betAmount,
-    //    round,
-    //    winloseAmount,
-    //    isFreeRound,
-    //    userId,
-    //    transactionId,
-    //    platform,
-    //    statementType,
-    //    gameCategory,
-    //    freeSpinData,
-    // })
 
-    // Check if reqId and token are provided
+  try {
     if (!reqId || !token) {
       return res
         .status(400)
@@ -464,15 +364,10 @@ const sessionBet = async (req, res) => {
       [token],
     );
 
-    // // console.log("cancelSessionBet")
-
-    // Check if token exists in the users database
     if (rows[0]?.status == 1) {
-      // console.log(rows[0]?.status, 1)
-      // Get user details from the database
       const username = rows[0]?.phone;
       const balance = rows[0]?.money;
-      const token = rows[0]?.token;
+      const userToken = rows[0]?.token;
 
       if (balance <= betAmount) {
         return res.status(400).json({
@@ -481,15 +376,13 @@ const sessionBet = async (req, res) => {
         });
       }
 
-      // // console.log(balance, betAmount, winloseAmount)
-
       let finalAmount;
 
       if (preserve === 0 && betAmount > 0 && winloseAmount === 0) {
         finalAmount = Number(balance - betAmount);
       } else if (preserve === 0 && betAmount === 0 && winloseAmount >= 0) {
         finalAmount = Number(balance + winloseAmount);
-      } else if ((preserve > 0, betAmount === 0, winloseAmount === 0)) {
+      } else if (preserve > 0 && betAmount === 0 && winloseAmount === 0) {
         finalAmount = Number(balance - preserve);
       } else if (preserve > 0 && betAmount >= 0 && winloseAmount >= 0) {
         finalAmount = Number(balance + preserve - betAmount + winloseAmount);
@@ -502,17 +395,16 @@ const sessionBet = async (req, res) => {
         [finalAmount, finalAmount, username],
       );
 
-      // Return the user details as the response
       return res.status(200).json({
         errorCode: 0,
         message: "success",
         username,
         currency: "INR",
         balance: finalAmount,
-        // txId: transactionId,
-        token,
+        token: userToken,
       });
     }
+
     return res
       .status(401)
       .json({ errorCode: 4, message: "Token expired or invalid" });
@@ -527,44 +419,14 @@ const sessionBet = async (req, res) => {
 const cancelSessionBet = async (req, res) => {
   const reqId = req.body?.reqId;
   const token = req.body?.token;
-  // const currency = req.body?.currency
-  // const game = req.body?.game
-  // const wagersTime = req.body?.wagersTime
   const betAmount = req.body?.betAmount;
-  // const round = req.body?.["round(*)"]
   const winloseAmount = req.body?.winloseAmount;
   const preserve = req.body?.preserve;
-  // const isFreeRound = req.body?.isFreeRound
-  // const userId = req.body?.userId
-  // const transactionId = req.body?.transactionId
-  // const platform = req.body?.platform
-  // const statementType = req.body?.statementType
-  // const gameCategory = req.body?.gameCategory
-  // const freeSpinData = req.body?.freeSpinData
-  // console.log("cancelSessionBet");
 
   console.log("Player cancelSessionBet Request");
   console.log(req.body);
-  try {
-    // // console.log({
-    //    reqId,
-    //    token,
-    //    currency,
-    //    game,
-    //    wagersTime,
-    //    betAmount,
-    //    round,
-    //    winloseAmount,
-    //    isFreeRound,
-    //    userId,
-    //    transactionId,
-    //    platform,
-    //    statementType,
-    //    gameCategory,
-    //    freeSpinData,
-    // })
 
-    // Check if reqId and token are provided
+  try {
     if (!reqId || !token) {
       return res
         .status(400)
@@ -576,25 +438,16 @@ const cancelSessionBet = async (req, res) => {
       [token],
     );
 
-    // // console.log("cancelSessionBet")
-
-    // Check if token exists in the users database
     if (rows[0]?.status == 1) {
-      // console.log(rows[0]?.status, 1)
-      // Get user details from the database
       const username = rows[0]?.phone;
       const balance = rows[0]?.money;
-      const token = rows[0]?.token;
+      const userToken = rows[0]?.token;
 
       if (balance <= betAmount) {
         return res.status(400).json({
           message: "Bet request failed!",
         });
       }
-
-      // // console.log(balance, betAmount, winloseAmount)
-
-      // const finalAmount = balance + betAmount - winloseAmount
 
       let finalAmount;
 
@@ -611,16 +464,16 @@ const cancelSessionBet = async (req, res) => {
         [finalAmount, finalAmount, username],
       );
 
-      // Return the user details as the response
       return res.status(200).json({
         errorCode: 0,
         message: "success",
         username,
         currency: "INR",
         balance: finalAmount,
-        token,
+        token: userToken,
       });
     }
+
     return res
       .status(401)
       .json({ errorCode: 4, message: "Token expired or invalid" });
