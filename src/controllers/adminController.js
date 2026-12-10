@@ -198,7 +198,7 @@ const listMember = async (req, res) => {
   }
 
   const offset = (page - 1) * pageSize;
-  let sql = "SELECT * FROM users WHERE veri = 1 AND level != 2";
+  let sql = "SELECT id, id_user, phone, level, money, status FROM users WHERE veri = 1 AND level != 2";
   let countSql =
     "SELECT COUNT(*) AS total FROM users WHERE veri = 1 AND level != 2";
   const searchParams = [];
