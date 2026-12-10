@@ -1724,7 +1724,9 @@ const rspay = {
   },
 };
 
-const paymentController = {\n  initiateBangladeshRecharge,\n  submitBangladeshRecharge,
+const paymentController = {
+  initiateBangladeshRecharge,
+  submitBangladeshRecharge,
   initiateUPIPayment,
   verifyUPIPayment,
   initiateWowPayPayment,
