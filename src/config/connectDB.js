@@ -16,7 +16,7 @@ const pool = mysql.createPool({
   waitForConnections: true,
   connectionLimit: Number(process.env.DB_CONNECTION_LIMIT || 10),
   queueLimit: 0,
-  ...(process.env.DB_SSL === "true"
+  ...(process.env.DB_SSL !== "false"
     ? { ssl: { minVersion: "TLSv1.2", rejectUnauthorized: true } }
     : {}),
 });
