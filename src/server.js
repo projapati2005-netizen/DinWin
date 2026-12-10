@@ -9,6 +9,9 @@ import cookieParser from "cookie-parser";
 import http from "http";
 import { Server } from "socket.io";
 
+// Use Bangladesh local time for server-side date and period calculations.
+process.env.TZ = "Asia/Dhaka";
+
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
