@@ -12,7 +12,7 @@ if (missingDatabaseEnv.length > 0) {
 }
 
 const ssl =
-  String(process.env.DB_SSL || "true").toLowerCase() === "false"
+  String(process.env.DB_SSL || "false").toLowerCase() === "true"
     ? undefined
     : {
         minVersion: "TLSv1.2",
