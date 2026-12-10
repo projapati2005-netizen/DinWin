@@ -83,7 +83,6 @@
                     <th class="text-center">Level</th>
                     <th class="text-center">Amount</th>
                     <th class="text-center">Status</th>
-                    <th class="text-center">Password</th>
                     <th class="text-center">Action</th>
                   </tr>
                 </thead>
@@ -141,9 +140,6 @@
           </td>
           <td class="project-state">
             ${data.status == 1 ? '<span class="badge badge-success">Active</span>' : '<span class="badge badge-warning">Banned</span>'}
-          </td>
-          <td>
-            <b style="color: #2003db">${data.plain_password}</b>
           </td>
           <!--<td class="project-state">
             <span class="badge badge-warning">Offline</span>
