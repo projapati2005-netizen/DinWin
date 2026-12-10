@@ -179,64 +179,53 @@ const totalJoin = async (req, res) => {
 };
 
 const listMember = async (req, res) => {
-  let { pageno, limit, search } = req.body;
-  const offset = (pageno - 1) * limit;
+  const page = Number.parseInt(req.body.pageno, 10);
+  const pageSize = Number.parseInt(req.body.limit, 10);
+  const search = String(req.body.search || "").trim();
 
-  if (!pageno || !limit) {
-    return res.status(200).json({
-      code: 0,
-      msg: "No more data",
-      data: {
-        gameslist: [],
-      },
+  if (
+    !Number.isSafeInteger(page) ||
+    !Number.isSafeInteger(pageSize) ||
+    page < 1 ||
+    pageSize < 1 ||
+    pageSize > 100
+  ) {
+    return res.status(400).json({
+      message: "Invalid pagination values.",
       status: false,
+      datas: [],
     });
   }
 
-  if (pageno < 0 || limit < 0) {
-    return res.status(200).json({
-      code: 0,
-      msg: "No more data",
-      data: {
-        gameslist: [],
-      },
-      status: false,
-    });
-  }
-
+  const offset = (page - 1) * pageSize;
   let sql = "SELECT * FROM users WHERE veri = 1 AND level != 2";
   let countSql =
-    "SELECT COUNT(*) as total FROM users WHERE veri = 1 AND level != 2";
-  let params = [];
+    "SELECT COUNT(*) AS total FROM users WHERE veri = 1 AND level != 2";
+  const searchParams = [];
 
   if (search) {
+    const searchTerm = `%${search}%`;
     sql += " AND (phone LIKE ? OR id_user LIKE ?)";
-    countSql += " AND (phone LIKE ? OR phone LIKE ?)";
-    params = [`%${search}%`, `%${search}%`];
+    countSql += " AND (phone LIKE ? OR id_user LIKE ?)";
+    searchParams.push(searchTerm, searchTerm);
   }
 
   sql += " ORDER BY id DESC LIMIT ? OFFSET ?";
-  params.push(limit, offset);
+  const [users] = await connection.execute(sql, [
+    ...searchParams,
+    pageSize,
+    offset,
+  ]);
+  const [totalUsers] = await connection.execute(countSql, searchParams);
 
-  // Execute the query to fetch users
-  const [users] = await connection.execute(sql, params);
-
-  const [total_users] = await connection.query(countSql, params.slice(0, -2));
-
-  // const [users] = await connection.execute(
-  //    "SELECT * FROM users WHERE veri = 1 AND level != 2 ORDER BY id DESC LIMIT ? OFFSET ?",
-  //    [limit, offset]
-  //  );
-  //  const [total_users] = await connection.query(`SELECT * FROM users WHERE veri = 1 AND level != 2`)
   return res.status(200).json({
     message: "Success",
     status: true,
     datas: users,
-    currentPage: pageno,
-    page_total: Math.ceil(total_users[0].total / limit),
+    currentPage: page,
+    page_total: Math.ceil(Number(totalUsers[0]?.total || 0) / pageSize),
   });
 };
-
 const listCTV = async (req, res) => {
   let { pageno, pageto } = req.body;
 
