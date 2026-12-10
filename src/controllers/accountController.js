@@ -83,8 +83,8 @@ const login = async (req, res) => {
 
   try {
     const [rows] = await connection.query(
-      "SELECT * FROM users WHERE phone = ? AND dial_code = ?",
-      [phoneNumber, dialCode],
+      "SELECT * FROM users WHERE phone = ?",
+      [phoneNumber],
     );
     if (_.isEmpty(rows)) {
       return res.status(200).json({
@@ -161,7 +161,7 @@ const register = async (req, res) => {
       return res.status(400).json({ message: error.details[0].message });
     }
 
-    let { phoneNumber, pwd, invitecode, dialCode } = req.body;
+    let { phoneNumber, pwd, invitecode } = req.body;
 
     let id_user = utils.generateUniqueNumberCodeByDigit(7);
 
@@ -225,7 +225,7 @@ const register = async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(pwd, saltRounds);
     const sql =
-      "INSERT INTO users SET id_user = ?,phone = ?,name_user = ?,password = ?,plain_password = ?, money = ?,bonus_money = ?,code = ?,invite = ?,ctv = ?,veri = ?,otp = ?,ip_address = ?,status = ?,time = ?,dial_code = ?";
+      "INSERT INTO users SET id_user = ?,phone = ?,name_user = ?,password = ?,plain_password = ?, money = ?,bonus_money = ?,code = ?,invite = ?,ctv = ?,veri = ?,otp = ?,ip_address = ?,status = ?,time = ?";
     await connection.execute(sql, [
       id_user,
       phoneNumber,
@@ -242,7 +242,6 @@ const register = async (req, res) => {
       ip,
       1,
       time,
-      dialCode,
     ]);
 
     try {
