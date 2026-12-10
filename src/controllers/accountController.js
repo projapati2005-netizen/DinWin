@@ -69,7 +69,7 @@ const keFuMenu = async (req, res) => {
 
 const login = async (req, res) => {
   const schema = Joi.object({
-    phoneNumber: Joi.string().pattern(/^01[3-9]\\d{8}$/).required(),
+    phoneNumber: Joi.string().pattern(/^01[3-9]\d{8}$/).required(),
     pwd: Joi.string().min(6).required(),
     dialCode: Joi.string().valid("+880").required(),
   });
@@ -150,7 +150,7 @@ const login = async (req, res) => {
 const register = async (req, res) => {
   try {
     const schema = Joi.object({
-      phoneNumber: Joi.string().pattern(/^01[3-9]\\d{8}$/).required(),
+      phoneNumber: Joi.string().pattern(/^01[3-9]\d{8}$/).required(),
       pwd: Joi.string().min(6).required(),
       invitecode: Joi.string().required(),
       dialCode: Joi.string().valid("+880").required(),
@@ -334,7 +334,7 @@ const sendOtpCode = async (req, res) => {
   // FAST2SMS is an India-specific provider and must not be used for Bangladesh numbers.
   // Configure an approved Bangladesh SMS gateway before enabling password-reset OTP.
   const schema = Joi.object({
-    phone: Joi.string().pattern(/^01[3-9]\\d{8}$/).required(),
+    phone: Joi.string().pattern(/^01[3-9]\d{8}$/).required(),
   });
   const { error } = schema.validate(req.body);
   if (error) {
@@ -353,7 +353,7 @@ const sendOtpCode = async (req, res) => {
 const resetPasswordByOtpAndPhone = async (req, res) => {
   try {
     const schema = Joi.object({
-      phone: Joi.string().pattern(/^01[3-9]\\d{8}$/).required(),
+      phone: Joi.string().pattern(/^01[3-9]\d{8}$/).required(),
       otp: Joi.number().integer().required(),
       password: Joi.string().min(6).required(),
     });
