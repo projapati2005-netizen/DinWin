@@ -55,6 +55,36 @@ const migrate = async () => {
       await addColumnIfMissing(db, table, "time_remaining_bet", "BIGINT NULL");
     }
   }
+  // Bring partially existing tables up to the columns used by current controllers.
+  const [pointRows] = await db.execute(
+    "SELECT COUNT(*) AS total FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'point_list'",
+  );
+  if (Number(pointRows[0]?.total || 0) > 0) {
+    await addColumnIfMissing(db, "point_list", "telegram", "VARCHAR(255) NULL");
+    for (let index = 1; index <= 7; index += 1) {
+      await addColumnIfMissing(db, "point_list", "total" + index, "DECIMAL(14,2) NOT NULL DEFAULT 0");
+    }
+  }
+
+  const [bankRows] = await db.execute(
+    "SELECT COUNT(*) AS total FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_bank'",
+  );
+  if (Number(bankRows[0]?.total || 0) > 0) {
+    const bankColumns = [
+      ["phone", "VARCHAR(20) NULL"],
+      ["name_bank", "VARCHAR(100) NULL"],
+      ["name_user", "VARCHAR(120) NULL"],
+      ["stk", "VARCHAR(100) NULL"],
+      ["email", "VARCHAR(190) NULL"],
+      ["sdt", "VARCHAR(20) NULL"],
+      ["tinh", "VARCHAR(100) NULL"],
+      ["time", "VARCHAR(30) NULL"],
+    ];
+    for (const [column, definition] of bankColumns) {
+      await addColumnIfMissing(db, "user_bank", column, definition);
+    }
+  }
+
   console.log("Bangladesh compatibility migration completed; existing records preserved.");
   await db.end();
 };
