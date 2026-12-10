@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title><%= label %> Deposit | DinWin</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#f4f7f5;color:#17231f;font-family:system-ui,-apple-system,"Noto Sans Bengali",sans-serif}
+    .top{background:#087b55;color:white;padding:22px 18px;font-size:22px;font-weight:700}
+    main{max-width:520px;margin:22px auto;padding:0 15px}.card{background:white;border-radius:16px;padding:20px;box-shadow:0 8px 28px #1232}
+    .amount{background:#e9f7f0;border-radius:10px;padding:14px;font-size:22px;font-weight:700;color:#087b55;margin:14px 0}
+    .number{display:flex;gap:8px;align-items:center;background:#f1f3f2;padding:13px;border-radius:10px;font-size:19px;word-break:break-all}
+    button{border:0;border-radius:10px;padding:13px 16px;background:#087b55;color:white;font-weight:700;font-size:16px}
+    input{width:100%;padding:15px;border:1px solid #cbd5d0;border-radius:10px;font-size:17px;margin:8px 0 16px}
+    .warn{background:#fff3e7;color:#8a3b13;padding:12px;border-radius:10px;line-height:1.6;margin:16px 0}
+    .muted{color:#64736c;font-size:14px}.submit{width:100%;margin-top:8px}.status{margin-top:14px;font-weight:600}
+  </style>
+</head>
+<body>
+  <header class="top">DinWin · <%= label %> Deposit</header>
+  <main><section class="card">
+    <h2>রিচার্জ নিশ্চিত করুন</h2>
+    <div class="amount">জমার পরিমাণ: ৳<%= amount.toLocaleString("en-US") %></div>
+    <% if (walletNumber) { %>
+      <p><b><%= label %> নম্বর (Send Money/Cash Out নির্দেশনা Admin থেকে নিশ্চিত করুন)</b></p>
+      <div class="number"><span id="wallet"><%= walletNumber %></span><button type="button" onclick="copyWallet()">কপি</button></div>
+    <% } else { %>
+      <div class="warn">এই পেমেন্ট মাধ্যমের নম্বর এখনো Admin সেট করেননি। অনুগ্রহ করে টাকা পাঠাবেন না।</div>
+    <% } %>
+    <div class="warn">টাকা পাঠানোর পর সঠিক Transaction ID লিখুন। Transaction ID জমা দিলেই টাকা যোগ হবে না; Admin লেনদেন যাচাই করে অনুমোদন করলে ব্যালেন্স আপডেট হবে।</div>
+    <form id="rechargeForm">
+      <input type="hidden" name="method" value="<%= method %>">
+      <input type="hidden" name="amount" value="<%= amount %>">
+      <label for="utr"><b>Transaction ID</b></label>
+      <input id="utr" name="utr" required minlength="6" maxlength="40" pattern="[A-Za-z0-9-]+" placeholder="Transaction ID লিখুন">
+      <button class="submit" type="submit" <%= walletNumber ? "" : "disabled" %>>আবেদন জমা দিন</button>
+    </form>
+    <p class="muted">সীমা: ৳<%= minimum %> – ৳<%= maximum %></p>
+    <div class="status" id="status" role="status"></div>
+  </section></main>
+<script>
+function copyWallet(){const value=document.getElementById("wallet").textContent;navigator.clipboard?.writeText(value).then(()=>alert("নম্বর কপি হয়েছে")).catch(()=>alert(value))}
+document.getElementById("rechargeForm").addEventListener("submit",async e=>{
+ e.preventDefault();const status=document.getElementById("status");const button=e.currentTarget.querySelector("button");
+ button.disabled=true;status.textContent="জমা হচ্ছে...";
+ try{const response=await fetch("/wallet/paynow/bangladesh/request",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(new FormData(e.currentTarget))});const data=await response.json();status.textContent=data.message||"অনুরোধ সম্পন্ন";if(data.status){e.currentTarget.reset();status.textContent=data.message+" Order: "+data.orderId;}}
+ catch(_){status.textContent="সার্ভারের সাথে যোগাযোগ হয়নি। আবার চেষ্টা করুন।"}finally{button.disabled=false}
+});
+</script>
+</body></html>

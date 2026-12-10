@@ -357,6 +357,16 @@ const initWebRouter = (app) => {
   );
 
   router.get(
+    "/wallet/paynow/bangladesh",
+    middlewareController,
+    paymentController.initiateBangladeshRecharge,
+  );
+  router.post(
+    "/wallet/paynow/bangladesh/request",
+    middlewareController,
+    paymentController.submitBangladeshRecharge,
+  );
+  router.get(
     "/wallet/paynow/manual_upi",
     middlewareController,
     paymentController.initiateManualUPIPayment,

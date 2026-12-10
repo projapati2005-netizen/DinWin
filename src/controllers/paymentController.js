@@ -32,6 +32,62 @@ const PaymentMethodsMap = {
   UPAY: "upay",
 };
 
+// Bangladesh manual wallet recharge (admin verification required).
+const initiateBangladeshRecharge = async (req, res) => {
+  const method = String(req.query.method || "").toLowerCase();
+  const amount = Number(req.query.amount);
+  const methods = {
+    bkash: { label: "bKash", number: process.env.BD_BKASH_NUMBER || "" },
+    nagad: { label: "Nagad", number: process.env.BD_NAGAD_NUMBER || "" },
+    rocket: { label: "Rocket", number: process.env.BD_ROCKET_NUMBER || "" },
+  };
+  const selected = methods[method];
+  const minimum = Number(process.env.MINIMUM_MONEY_BDT || 200);
+  const maximum = Number(process.env.MAXIMUM_MONEY_BDT || 50000);
+  if (!selected) return res.status(400).send("Invalid payment method");
+  if (!Number.isSafeInteger(amount) || amount < minimum || amount > maximum) {
+    return res.status(400).send(`Amount must be between ৳${minimum} and ৳${maximum}`);
+  }
+  return res.render("wallet/bangladesh_manual_payment.ejs", {
+    method, label: selected.label, walletNumber: selected.number,
+    amount, minimum, maximum,
+  });
+};
+
+const submitBangladeshRecharge = async (req, res) => {
+  try {
+    const method = String(req.body.method || "").toLowerCase();
+    const amount = Number(req.body.amount);
+    const utr = String(req.body.utr || "").trim();
+    const methods = ["bkash", "nagad", "rocket"];
+    const minimum = Number(process.env.MINIMUM_MONEY_BDT || 200);
+    const maximum = Number(process.env.MAXIMUM_MONEY_BDT || 50000);
+    if (!methods.includes(method) || !Number.isSafeInteger(amount) ||
+        amount < minimum || amount > maximum || !/^[A-Za-z0-9-]{6,40}$/.test(utr)) {
+      return res.status(400).json({ status: false, message: "সঠিক মাধ্যম, পরিমাণ ও Transaction ID দিন।" });
+    }
+    const user = await getUserDataByAuthToken(req.cookies.auth);
+    const [used] = await connection.query(
+      "SELECT id FROM recharge WHERE utr = ? LIMIT 1", [utr]
+    );
+    if (used.length) return res.status(409).json({ status: false, message: "এই Transaction ID আগে জমা হয়েছে।" });
+    const orderId = getRechargeOrderId();
+    const recharge = await rechargeTable.create({
+      orderId, transactionId: "NULL", utr, phone: user.phone, money: amount,
+      type: `bd_${method}_manual`, status: PaymentStatusMap.PENDING,
+      today: rechargeTable.getCurrentTimeForTodayField(), url: "0",
+      time: rechargeTable.getCurrentTimeForTimeField(),
+    });
+    return res.status(200).json({
+      status: true, message: "রিচার্জ আবেদন জমা হয়েছে। Admin যাচাই না করা পর্যন্ত ব্যালেন্স যোগ হবে না।",
+      orderId: recharge.id_order,
+    });
+  } catch (error) {
+    console.error("Bangladesh recharge request failed:", error.message);
+    return res.status(500).json({ status: false, message: "আবেদন জমা হয়নি। পরে আবার চেষ্টা করুন।" });
+  }
+};
+
 // UPI Manual Payment Integration --------------
 const initiateManualUPIPayment = async (req, res) => {
   const query = req.query;
@@ -1668,7 +1724,7 @@ const rspay = {
   },
 };
 
-const paymentController = {
+const paymentController = {\n  initiateBangladeshRecharge,\n  submitBangladeshRecharge,
   initiateUPIPayment,
   verifyUPIPayment,
   initiateWowPayPayment,
