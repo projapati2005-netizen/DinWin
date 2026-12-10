@@ -1084,8 +1084,15 @@ const browseRechargeRecord = async (req, res) => {
     }
 
     const [recharge] = await connection.query(
-      `SELECT * FROM recharge WHERE status = 0 AND (type = '${PaymentMethodsMap.UPI_MANUAL}' OR type = '${PaymentMethodsMap.USDT_MANUAL}')`,
-      [],
+      "SELECT * FROM recharge WHERE status = ? AND type IN (?, ?, ?, ?, ?)",
+      [
+        PaymentStatusMap.PENDING,
+        PaymentMethodsMap.UPI_MANUAL,
+        PaymentMethodsMap.USDT_MANUAL,
+        "bd_bkash_manual",
+        "bd_nagad_manual",
+        "bd_rocket_manual",
+      ],
     );
 
     return res.status(200).json({
