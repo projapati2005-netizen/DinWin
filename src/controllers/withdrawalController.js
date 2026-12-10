@@ -494,86 +494,111 @@ const listWithdrawalHistory = async (req, res) => {
 };
 
 const approveOrDenyWithdrawalRequest = async (req, res) => {
-  let timeNow = Date.now();
+  const timeNow = Date.now();
+  let db;
+
   try {
-    let auth = req.cookies.auth;
-    let id = req.body.id;
-    let status = req.body.status;
-    let remarks = req.body.remarks;
+    const auth = req.cookies.auth;
+    const id = Number.parseInt(req.body.id, 10);
+    const status = Number.parseInt(req.body.status, 10);
+    const remarks = String(req.body.remarks || "").slice(0, 1000);
 
     if (!auth) {
-      return res.status(400).json({
+      return res.status(401).json({
         message: "Admin authentication is required!",
         status: false,
         timeStamp: timeNow,
       });
     }
 
-    if (!id || !status) {
+    if (!Number.isSafeInteger(id) || id < 1 || ![1, 2].includes(status)) {
       return res.status(400).json({
-        message: "Please Provide the required fields!",
+        message: "Invalid withdrawal request or status.",
         status: false,
         timeStamp: timeNow,
       });
     }
 
-    const withdraw = await withdrawDB.getWithdrawalById(id);
+    db = await connection.getConnection();
+    await db.beginTransaction();
 
-    if (!withdraw.isAvailable) {
-      return res.status(400).json({
+    const [rows] = await db.execute(
+      "SELECT id, phone, money, type, status FROM withdraw WHERE id = ? FOR UPDATE",
+      [id],
+    );
+
+    if (rows.length === 0) {
+      await db.rollback();
+      return res.status(404).json({
         message: "Withdrawal request not found!",
         status: false,
         timeStamp: timeNow,
       });
     }
 
-    if (status == WITHDRAWAL_STATUS_MAP.APPROVED) {
-      await connection.execute(
-        `UPDATE withdraw SET status = 1, remarks = ? WHERE id = ?`,
-        [remarks, id],
-      );
-
-      return res.status(200).json({
-        message: "Approved Withdrawal Request!",
-        status: true,
+    const withdrawal = rows[0];
+    if (Number(withdrawal.status) !== WITHDRAWAL_STATUS_MAP.PENDING) {
+      await db.rollback();
+      return res.status(409).json({
+        message: "This withdrawal request has already been processed.",
+        status: false,
         timeStamp: timeNow,
       });
     }
 
-    if (status == WITHDRAWAL_STATUS_MAP.DENIED) {
-      const amount = Number(withdraw.withdrawal.amount);
-      let actualAmount =
-        withdraw.withdrawal.type === WITHDRAWAL_METHODS_MAP.BANK_CARD
-          ? Number(amount)
-          : Number(amount) * Number(process.env.USDT_INR_EXCHANGE_RATE);
-      console.log("amount", withdraw.withdrawal.phoneNumber);
-      console.log("amount", withdraw.withdrawal);
-      console.log("amount", process.env.USDT_INR_EXCHANGE_RATE);
-      console.log("amount", amount);
-      console.log("actualAmount", actualAmount);
-      await connection.query(
-        `UPDATE withdraw SET status = 2, remarks = ? WHERE id = ?`,
-        [remarks, id],
-      );
+    if (status === WITHDRAWAL_STATUS_MAP.DENIED) {
+      const amount = Number(withdrawal.money);
+      const refundAmount =
+        withdrawal.type === WITHDRAWAL_METHODS_MAP.BANK_CARD
+          ? amount
+          : amount * Number(process.env.USDT_INR_EXCHANGE_RATE);
 
-      await connection.query(
-        "UPDATE users SET money = money + ? WHERE phone = ? ",
-        [actualAmount, withdraw.withdrawal.phoneNumber],
-      );
+      if (!Number.isFinite(refundAmount) || refundAmount <= 0) {
+        await db.rollback();
+        return res.status(400).json({
+          message: "Invalid withdrawal amount; refund was not processed.",
+          status: false,
+          timeStamp: timeNow,
+        });
+      }
 
-      return res.status(200).json({
-        message: "Denied Withdrawal Request!",
-        status: true,
-        timeStamp: timeNow,
-      });
+      await db.execute(
+        "UPDATE users SET money = money + ? WHERE phone = ?",
+        [refundAmount, withdrawal.phone],
+      );
     }
+
+    await db.execute(
+      "UPDATE withdraw SET status = ?, remarks = ? WHERE id = ? AND status = ?",
+      [status, remarks, id, WITHDRAWAL_STATUS_MAP.PENDING],
+    );
+
+    await db.commit();
+
+    return res.status(200).json({
+      message:
+        status === WITHDRAWAL_STATUS_MAP.APPROVED
+          ? "Approved Withdrawal Request!"
+          : "Denied Withdrawal Request!",
+      status: true,
+      timeStamp: timeNow,
+    });
   } catch (error) {
-    console.log(error);
+    if (db) {
+      try {
+        await db.rollback();
+      } catch (rollbackError) {
+        console.error("Withdrawal rollback failed:", rollbackError.message);
+      }
+    }
+    console.error("Withdrawal approval error:", error);
     return res.status(500).json({
       message: "Something went wrong!",
       status: false,
       timeStamp: timeNow,
     });
+  } finally {
+    if (db) db.release();
   }
 };
 
