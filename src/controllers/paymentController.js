@@ -1084,7 +1084,7 @@ const browseRechargeRecord = async (req, res) => {
     }
 
     const [recharge] = await connection.query(
-      "SELECT * FROM recharge WHERE status = ? AND type IN (?, ?, ?, ?, ?)",
+      "SELECT * FROM recharge WHERE status = ? AND type IN (?, ?, ?, ?, ?, ?)",
       [
         PaymentStatusMap.PENDING,
         PaymentMethodsMap.UPI_MANUAL,
