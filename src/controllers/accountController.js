@@ -225,13 +225,12 @@ const register = async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(pwd, saltRounds);
     const sql =
-      "INSERT INTO users SET id_user = ?,phone = ?,name_user = ?,password = ?,plain_password = ?, money = ?,bonus_money = ?,code = ?,invite = ?,ctv = ?,veri = ?,otp = ?,ip_address = ?,status = ?,time = ?";
+      "INSERT INTO users SET id_user = ?,phone = ?,name_user = ?,password = ?, money = ?,bonus_money = ?,code = ?,invite = ?,ctv = ?,veri = ?,otp = ?,ip_address = ?,status = ?,time = ?";
     await connection.execute(sql, [
       id_user,
       phoneNumber,
       name_user,
       hashedPassword,
-      pwd,
       0,
       bonus_money,
       code,
@@ -386,8 +385,8 @@ const resetPasswordByOtpAndPhone = async (req, res) => {
       if (parseInt(user.otp) === otp) {
         const hashedPassword = await bcrypt.hash(newPassword, saltRounds);
         await connection.execute(
-          "UPDATE users SET password = ?, plain_password = ? WHERE phone = ? ",
-          [hashedPassword, newPassword, phone],
+          "UPDATE users SET password = ? WHERE phone = ? ",
+          [hashedPassword, phone],
         );
         return res.status(200).json({
           message: "Change password successfully",
@@ -471,8 +470,8 @@ const resetPasswordByPassword = async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(newPassWord, saltRounds);
     await connection.execute(
-      "UPDATE users SET password = ?, plain_password = ? WHERE phone = ? ",
-      [hashedPassword, newPassWord, user.phone],
+      "UPDATE users SET password = ? WHERE phone = ? ",
+      [hashedPassword, user.phone],
     );
 
     return res.status(200).json({
