@@ -1,6 +1,10 @@
 import axios from "axios";
 import connection from "../config/connectDB.js";
 
+const NEXUS_URL = process.env.NEXUS_API_ENDPOINT || "https://api.nexusggr.com";
+const AGENT_CODE = process.env.NEXUS_AGENT_CODE;
+const AGENT_TOKEN = process.env.NEXUS_AGENT_TOKEN;
+
 export const GAME_CATEGORIES_MAP = {
   SLOT: 1000,
   POKER: 2000,
@@ -9,41 +13,47 @@ export const GAME_CATEGORIES_MAP = {
   CASINO: 5000,
 };
 
+const fetchNexusGameList = async (providerCode = "PRAGMATIC") => {
+  const response = await axios.post(
+    NEXUS_URL,
+    {
+      method: "game_list",
+      agent_code: AGENT_CODE,
+      agent_token: AGENT_TOKEN,
+      provider_code: String(providerCode || "PRAGMATIC").toUpperCase(),
+    },
+    {
+      headers: { "Content-Type": "application/json" },
+      timeout: 15000,
+    },
+  );
+  return response.data;
+};
+
 const gameCategoriesPage = (GameCategoriesId) => async (req, res) => {
   try {
-    const response = await axios({
-      method: "GET",
-      url: "https://api-jetx.online/api/neo_jili/game_list",
-      data: {
-        agentId: process.env.JILI_AGENT_ID,
-        agentKey: process.env.JILI_AGENT_KEY,
-        gameBaseUrl: process.env.JILI_GAME_BASE_URL,
-        secretKey: process.env.BYTE_FUSION_SECRET_KEY,
-      },
-    });
+    const providerCode =
+      req.query.provider ||
+      (GameCategoriesId === 5000 ? "EVOLUTION" : "PRAGMATIC");
 
-    const slotsGame = response?.data?.gameData?.find(
-      (item) => item.id === GameCategoriesId,
-    );
+    const data = await fetchNexusGameList(providerCode);
+    const games =
+      data?.status === 1 && Array.isArray(data.games) ? data.games : [];
 
-    if (!slotsGame) {
-      return res.render("jili/index.ejs", {
-        gameName: "Games",
-        gameList: [],
-        headerDisplay: "",
-        tabAddressJili: req._parsedOriginalUrl.pathname.split("/")[2],
-        tabAddressJdb: req._parsedOriginalUrl.pathname.split("/")[2],
-      });
-    }
+    const tabPath = req._parsedOriginalUrl?.pathname?.split("/")[2] || "";
 
     return res.render("jili/index.ejs", {
-      gameName: slotsGame.name,
-      gameList: slotsGame.list || [],
+      gameName: providerCode,
+      gameList: games,
       headerDisplay: "",
-      tabAddressJili: req._parsedOriginalUrl.pathname.split("/")[2],
-      tabAddressJdb: req._parsedOriginalUrl.pathname.split("/")[2],
+      tabAddressJili: tabPath,
+      tabAddressJdb: tabPath,
     });
   } catch (error) {
+    console.error(
+      "gameCategoriesPage error:",
+      error?.response?.data || error.message,
+    );
     return res.status(500).json({
       message: "Something went wrong!",
     });
@@ -52,28 +62,22 @@ const gameCategoriesPage = (GameCategoriesId) => async (req, res) => {
 
 const gameSlotsPage = (GameCategoriesId) => async (req, res) => {
   try {
-    const response = await axios({
-      method: "GET",
-      url: "https://api-jetx.online/api/neo_jili/game_list",
-      data: {
-        agentId: process.env.JILI_AGENT_ID,
-        agentKey: process.env.JILI_AGENT_KEY,
-        gameBaseUrl: process.env.JILI_GAME_BASE_URL,
-        secretKey: process.env.BYTE_FUSION_SECRET_KEY,
-      },
-    });
+    const providerCode =
+      req.query.provider ||
+      (GameCategoriesId === 5000 ? "EVOLUTION" : "PRAGMATIC");
 
-    console.log(response?.data?.gameData);
-
-    const slotsGame = response?.data?.gameData?.find(
-      (item) => item.id === GameCategoriesId,
-    );
+    const data = await fetchNexusGameList(providerCode);
+    const games =
+      data?.status === 1 && Array.isArray(data.games) ? data.games : [];
 
     return res.render("jili/slots.ejs", {
-      gameList: slotsGame?.list || [],
+      gameList: games,
     });
   } catch (error) {
-    console.log(error);
+    console.error(
+      "gameSlotsPage error:",
+      error?.response?.data || error.message,
+    );
     return res.status(500).json({
       message: "Something went wrong!",
     });
@@ -82,65 +86,80 @@ const gameSlotsPage = (GameCategoriesId) => async (req, res) => {
 
 const getGameLink = async (req, res) => {
   try {
-    let token = req.cookies.auth;
-    let gameId = req.query.game_id;
+    const token = req.cookies?.auth;
+    const gameCode =
+      req.query.game_code || req.query.game_id || req.body?.game_code || "";
+    const providerCode = String(
+      req.query.provider_code || req.body?.provider_code || "PRAGMATIC",
+    ).toUpperCase();
+    const lang = req.query.lang || req.body?.lang || "en";
+    const rtpRaw = req.query.rtp ?? req.body?.rtp;
+    const lobbyUrl = req.query.lobby_url || req.body?.lobby_url;
 
     const [rows] = await connection.execute(
-      "SELECT `token`, `status` FROM `users` WHERE `token` = ? AND `veri` = 1",
+      "SELECT `id`, `phone`, `money`, `token`, `status` FROM `users` WHERE `token` = ? AND `veri` = 1",
       [token],
     );
 
-    if (!rows[0] || token !== rows[0].token || rows[0].status !== 1) {
-      return res.status(400).json({
+    const user = rows[0];
+    if (!token || !user || token !== user.token || Number(user.status) !== 1) {
+      return res.status(401).json({
         message: "Login is required to access this api",
         isAuthorized: false,
       });
     }
 
-    if (!gameId) {
+    const userCode = String(user.phone || user.id || "").replace(/\s+/g, "");
+    if (!userCode) {
       return res.status(400).json({
-        message: "gameID is required!",
+        message: "Valid user_code not found",
         isAuthorized: true,
       });
     }
 
-    console.log({
-      gameId: gameId,
-      agentId: process.env.JILI_AGENT_ID,
-      agentKey: process.env.JILI_AGENT_KEY,
-      gameBaseUrl: process.env.JILI_GAME_BASE_URL,
-      token: token,
-      secretKey: process.env.BYTE_FUSION_SECRET_KEY,
-    });
+    const payload = {
+      method: "game_launch",
+      agent_code: AGENT_CODE,
+      agent_token: AGENT_TOKEN,
+      user_code: userCode,
+      provider_code: providerCode,
+      lang,
+    };
 
-    const response = await axios({
-      method: "POST",
-      url: "https://api-jetx.online/api/neo_jili/generate_link",
-      data: {
-        gameId: gameId,
-        agentId: process.env.JILI_AGENT_ID,
-        agentKey: process.env.JILI_AGENT_KEY,
-        gameBaseUrl: process.env.JILI_GAME_BASE_URL,
-        token: token,
-        secretKey: process.env.BYTE_FUSION_SECRET_KEY,
-      },
-      headers: {
-        "Content-Type": "application/json",
-      },
-    });
-
-    const gameLink = response?.data?.gameLink;
-    if (!gameLink) {
-      return res.status(503).json({
-        message: "Game server is currently unavailable!",
-        isAuthorized: true,
-      });
+    if (gameCode) {
+      payload.game_code = String(gameCode);
     }
 
-    return res.redirect(gameLink);
+    const parsedRtp = Number(rtpRaw);
+    if (!Number.isNaN(parsedRtp) && parsedRtp > 0) {
+      payload.rtp = Math.min(parsedRtp, 999);
+    }
+
+    if (typeof lobbyUrl === "string" && lobbyUrl.trim() !== "") {
+      payload.lobby_url = lobbyUrl.trim();
+    }
+
+    const response = await axios.post(NEXUS_URL, payload, {
+      headers: { "Content-Type": "application/json" },
+      timeout: 15000,
+    });
+
+    const launchUrl = response?.data?.launch_url;
+    if (response?.data?.status === 1 && launchUrl) {
+      return res.redirect(launchUrl);
+    }
+
+    console.error("NexusGGR game_launch error:", response?.data);
+    return res.status(503).json({
+      message: response?.data?.msg || "Game server is currently unavailable!",
+      code: response?.data?.code || null,
+      isAuthorized: true,
+    });
   } catch (error) {
-    console.log(error);
-    console.log(error?.response?.data);
+    console.error(
+      "getGameLink exception:",
+      error?.response?.data || error.message,
+    );
     return res.status(500).json({
       message: "Something went wrong!",
     });
@@ -149,24 +168,67 @@ const getGameLink = async (req, res) => {
 
 const gameList = async (req, res) => {
   try {
-    const response = await axios({
-      method: "GET",
-      url: "https://api-jetx.online/api/neo_jili/game_list",
-      data: {
-        agentId: process.env.JILI_AGENT_ID,
-        agentKey: process.env.JILI_AGENT_KEY,
-        gameBaseUrl: process.env.JILI_GAME_BASE_URL,
-        secretKey: process.env.BYTE_FUSION_SECRET_KEY,
-      },
-    });
+    const providerCode =
+      req.query.provider || req.body?.provider_code || "PRAGMATIC";
+    const data = await fetchNexusGameList(providerCode);
 
-    return res.status(200).json({
-      gameData: response.data.gameData,
+    if (data?.status === 1) {
+      return res.status(200).json({
+        status: true,
+        games: data.games || [],
+      });
+    }
+
+    return res.status(400).json({
+      status: false,
+      code: data?.code || null,
+      message: data?.msg || "Failed to fetch game list",
     });
   } catch (error) {
-    return res
-      .status(401)
-      .json({ errorCode: 4, message: "Error while fetching from database!" });
+    console.error("gameList error:", error?.response?.data || error.message);
+    return res.status(500).json({
+      status: false,
+      message: "Error while fetching game list!",
+    });
+  }
+};
+
+const getActivePlayers = async (req, res) => {
+  try {
+    const response = await axios.post(
+      NEXUS_URL,
+      {
+        method: "player_list",
+        agent_code: AGENT_CODE,
+        agent_token: AGENT_TOKEN,
+      },
+      {
+        headers: { "Content-Type": "application/json" },
+        timeout: 15000,
+      },
+    );
+
+    if (response?.data?.status === 1) {
+      return res.status(200).json({
+        status: true,
+        players: response.data.data || [],
+      });
+    }
+
+    return res.status(400).json({
+      status: false,
+      code: response?.data?.code || null,
+      message: response?.data?.msg || "Failed to fetch active players",
+    });
+  } catch (error) {
+    console.error(
+      "getActivePlayers error:",
+      error?.response?.data || error.message,
+    );
+    return res.status(500).json({
+      status: false,
+      message: "Error while fetching active players",
+    });
   }
 };
 
@@ -186,7 +248,7 @@ const auth = async (req, res) => {
 
     if (rows[0]?.status == 1) {
       const username = rows[0]?.phone;
-      const balance = rows[0]?.money;
+      const balance = Number(rows[0]?.money) || 0;
       const userToken = rows[0]?.token;
 
       return res.status(200).json({
@@ -213,24 +275,11 @@ const auth = async (req, res) => {
 const bet = async (req, res) => {
   const reqId = req.body?.reqId;
   const token = req.body?.token;
-  const currency = req.body?.currency;
-  const game = req.body?.game;
-  const wagersTime = req.body?.wagersTime;
-  const betAmount = req.body?.betAmount;
-  const round = req.body?.["round(*)"];
-  const winloseAmount = req.body?.winloseAmount;
-  const isFreeRound = req.body?.isFreeRound;
-  const userId = req.body?.userId;
+  const betAmount = Number(req.body?.betAmount) || 0;
+  const winloseAmount = Number(req.body?.winloseAmount) || 0;
   const transactionId = req.body?.transactionId;
-  const platform = req.body?.platform;
-  const statementType = req.body?.statementType;
-  const gameCategory = req.body?.gameCategory;
-  const freeSpinData = req.body?.freeSpinData;
 
   try {
-    console.log("Player Bet Request");
-    console.log(req.body);
-
     if (!reqId || !token) {
       return res
         .status(400)
@@ -244,7 +293,7 @@ const bet = async (req, res) => {
 
     if (rows[0]?.status == 1) {
       const username = rows[0]?.phone;
-      const balance = rows[0]?.money;
+      const balance = Number(rows[0]?.money) || 0;
       const userToken = rows[0]?.token;
 
       if (balance < betAmount) {
@@ -254,9 +303,7 @@ const bet = async (req, res) => {
         });
       }
 
-      console.log("finalAmount", Number(balance - betAmount + winloseAmount));
-
-      const finalAmount = Number(balance - betAmount + winloseAmount);
+      const finalAmount = Number((balance - betAmount + winloseAmount).toFixed(2));
 
       await connection.query(
         "UPDATE users SET money = ?, total_money = ? WHERE `phone` = ?",
@@ -280,7 +327,7 @@ const bet = async (req, res) => {
   } catch (error) {
     console.log(error);
     return res
-      .status(401)
+      .status(500)
       .json({ errorCode: 4, message: "Error while fetching from database!" });
   }
 };
@@ -288,13 +335,10 @@ const bet = async (req, res) => {
 const cancelBet = async (req, res) => {
   const reqId = req.body?.reqId;
   const token = req.body?.token;
-  const betAmount = req.body?.betAmount;
-  const winloseAmount = req.body?.winloseAmount;
+  const betAmount = Number(req.body?.betAmount) || 0;
+  const winloseAmount = Number(req.body?.winloseAmount) || 0;
 
   try {
-    console.log("Player cancelBet Request");
-    console.log(req.body);
-
     if (!reqId || !token) {
       return res.status(400).json({
         errorCode: 4,
@@ -309,12 +353,10 @@ const cancelBet = async (req, res) => {
 
     if (rows[0]?.status == 1) {
       const username = rows[0]?.phone;
-      const balance = rows[0]?.money;
+      const balance = Number(rows[0]?.money) || 0;
       const userToken = rows[0]?.token;
 
-      console.log("finalAmount", Number(balance + betAmount - winloseAmount));
-
-      const finalAmount = Number(balance + betAmount - winloseAmount);
+      const finalAmount = Number((balance + betAmount - winloseAmount).toFixed(2));
 
       await connection.query(
         "UPDATE users SET money = ?, total_money = ? WHERE `phone` = ?",
@@ -345,12 +387,9 @@ const cancelBet = async (req, res) => {
 const sessionBet = async (req, res) => {
   const reqId = req.body?.reqId;
   const token = req.body?.token;
-  const betAmount = req.body?.betAmount;
-  const winloseAmount = req.body?.winloseAmount;
-  const preserve = req.body?.preserve;
-
-  console.log("Player sessionBet Request");
-  console.log(req.body);
+  const betAmount = Number(req.body?.betAmount) || 0;
+  const winloseAmount = Number(req.body?.winloseAmount) || 0;
+  const preserve = Number(req.body?.preserve) || 0;
 
   try {
     if (!reqId || !token) {
@@ -366,29 +405,29 @@ const sessionBet = async (req, res) => {
 
     if (rows[0]?.status == 1) {
       const username = rows[0]?.phone;
-      const balance = rows[0]?.money;
+      const balance = Number(rows[0]?.money) || 0;
       const userToken = rows[0]?.token;
 
-      if (balance <= betAmount) {
+      if (balance < betAmount) {
         return res.status(400).json({
           errorCode: 2,
           message: "Bet request failed!",
         });
       }
 
-      let finalAmount;
+      let finalAmount = balance;
 
       if (preserve === 0 && betAmount > 0 && winloseAmount === 0) {
-        finalAmount = Number(balance - betAmount);
+        finalAmount = Number((balance - betAmount).toFixed(2));
       } else if (preserve === 0 && betAmount === 0 && winloseAmount >= 0) {
-        finalAmount = Number(balance + winloseAmount);
+        finalAmount = Number((balance + winloseAmount).toFixed(2));
       } else if (preserve > 0 && betAmount === 0 && winloseAmount === 0) {
-        finalAmount = Number(balance - preserve);
+        finalAmount = Number((balance - preserve).toFixed(2));
       } else if (preserve > 0 && betAmount >= 0 && winloseAmount >= 0) {
-        finalAmount = Number(balance + preserve - betAmount + winloseAmount);
+        finalAmount = Number(
+          (balance + preserve - betAmount + winloseAmount).toFixed(2),
+        );
       }
-
-      console.log(finalAmount);
 
       await connection.query(
         "UPDATE users SET money = ?, total_money = ? WHERE `phone` = ?",
@@ -419,12 +458,8 @@ const sessionBet = async (req, res) => {
 const cancelSessionBet = async (req, res) => {
   const reqId = req.body?.reqId;
   const token = req.body?.token;
-  const betAmount = req.body?.betAmount;
-  const winloseAmount = req.body?.winloseAmount;
-  const preserve = req.body?.preserve;
-
-  console.log("Player cancelSessionBet Request");
-  console.log(req.body);
+  const betAmount = Number(req.body?.betAmount) || 0;
+  const preserve = Number(req.body?.preserve) || 0;
 
   try {
     if (!reqId || !token) {
@@ -440,24 +475,16 @@ const cancelSessionBet = async (req, res) => {
 
     if (rows[0]?.status == 1) {
       const username = rows[0]?.phone;
-      const balance = rows[0]?.money;
+      const balance = Number(rows[0]?.money) || 0;
       const userToken = rows[0]?.token;
 
-      if (balance <= betAmount) {
-        return res.status(400).json({
-          message: "Bet request failed!",
-        });
-      }
-
-      let finalAmount;
+      let finalAmount = balance;
 
       if (preserve === 0) {
-        finalAmount = Number(balance + betAmount);
+        finalAmount = Number((balance + betAmount).toFixed(2));
       } else if (preserve > 0) {
-        finalAmount = Number(balance + preserve);
+        finalAmount = Number((balance + preserve).toFixed(2));
       }
-
-      console.log(finalAmount);
 
       await connection.query(
         "UPDATE users SET money = ?, total_money = ? WHERE `phone` = ?",
@@ -495,6 +522,7 @@ const jiliGamesController = {
   cancelSessionBet,
   sessionBet,
   gameSlotsPage,
+  getActivePlayers,
 };
 
 export default jiliGamesController;
