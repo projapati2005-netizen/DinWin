@@ -3,6 +3,7 @@ import "dotenv/config";
 import express from "express";
 import configViewEngine from "./config/configEngine.js";
 import routes from "./routes/web.js";
+import mockNexusRouter from "./routes/mockNexusRoute.js";
 import cronJobController from "./controllers/cronJobController.js";
 import socketIoController from "./controllers/socketIoController.js";
 import cookieParser from "cookie-parser";
@@ -19,6 +20,9 @@ app.use(cookieParser());
 // app.use(express.static('public'));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
+
+// Mock NexusGGR route (লোকাল টেস্টিংয়ের জন্য)
+app.use("/mock-nexus", mockNexusRouter);
 
 // setup viewEngine
 configViewEngine(app);
